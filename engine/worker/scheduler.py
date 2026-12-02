@@ -3,6 +3,7 @@ import logging
 import signal
 
 from app import create_app
+from app.services.storm import check_storms
 
 from .runner import setup_logging
 
@@ -10,8 +11,8 @@ log = logging.getLogger("worker.scheduler")
 
 
 def run_cycle() -> None:
-    # Ovde dolazi provera prognoze za staze koje imaju bar jednog pratioca.
-    log.info("Ciklus provere: upozorenja o nevremenu još nisu implementirana")
+    sent = check_storms()
+    log.info("Ciklus provere završen, poslato upozorenja: %s", sent)
 
 
 def run(stop) -> None:

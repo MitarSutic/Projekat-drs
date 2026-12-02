@@ -51,6 +51,10 @@ class Config:
         self.SOCKETIO_ASYNC_MODE = os.getenv("SOCKETIO_ASYNC_MODE", "threading")
 
         self.WORKER_MAX_JOBS = int(os.getenv("WORKER_MAX_JOBS", "4"))
+        self.STORM_THRESHOLDS = {
+            "wind_kmh": float(os.getenv("STORM_WIND_KMH", "60")),
+            "precipitation_mm_h": float(os.getenv("STORM_PRECIPITATION_MM_H", "10")),
+        }
         self.SCHEDULER_INTERVAL_SECONDS = int(os.getenv("SCHEDULER_INTERVAL_SECONDS", "1800"))
 
 

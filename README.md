@@ -9,7 +9,7 @@ Platforma za razmenu planinarskih staza i uspona
 |----------------------|----------------------------------|
 | `client/`            | React aplikacija (klijent)       |
 | `engine/`            | Flask aplikacija (Engine)        |
-| `docker-compose.yml` | PostgreSQL i Redis               |
+| `docker-compose.yml` | PostgreSQL, Redis, Engine, worker i klijent |
 | `.env.example`       | Primer podešavanja               |
 
 ## Potrebno
@@ -23,7 +23,7 @@ U PowerShell-u, iz foldera projekta:
 
 ```powershell
 copy .env.example .env      # samo prvi put
-docker compose up -d
+docker compose up -d db redis
 docker compose ps
 ```
 
@@ -115,6 +115,21 @@ Početna stranica pokazuje da li rade Engine, baza, Redis i WebSocket.
 Provera tipova i izgradnja: `npm run build`
 
 Fajl `client/package-lock.json`, koji pravi `npm install`, deli se sa timom.
+
+## Sve u Docker-u (bez ručnog pokretanja)
+
+Ovo pokreće bazu, Redis, Engine, worker i klijent jednom komandom. Tabele i administrator se prave automatski.
+
+```
+docker compose up -d --build
+docker compose ps
+```
+
+- Klijent: http://localhost:5173, Engine: http://localhost:5000/api/health
+- Logovi: `docker compose logs -f engine` (ili `worker`, `client`, `migrate`)
+- Posle promene koda: `docker compose up -d --build`
+- Adresa Engine-a (`VITE_API_URL`) se ugrađuje u klijent pri izgradnji, pa se posle njene promene ponovo radi `--build`.
+- Ne pokrećte istovremeno Docker verziju i ručno pokrenut Engine/klijent (zauzeti portovi). Za razvoj koristite `docker compose up -d db redis`.
 
 ## Zaustavljanje
 

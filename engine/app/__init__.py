@@ -30,6 +30,8 @@ def create_app(overrides: dict | None = None) -> Flask:
         message_queue=app.config["SOCKETIO_MESSAGE_QUEUE"],
     )
 
+    from . import sockets  # noqa: F401  (registruje Socket.IO događaje)
+
     register_error_handlers(app)
     register_blueprints(app)
     return app
