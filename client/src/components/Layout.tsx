@@ -1,0 +1,42 @@
+import { NavLink, Outlet } from 'react-router'
+import { useAuth } from '../auth/context'
+
+// Za sada se prikazuju svi linkovi; kasnije ih filtrirati po ulozi.
+const LINKS = [
+  { to: '/', label: 'Početna' },
+  { to: '/staze', label: 'Staze' },
+  { to: '/dnevnik', label: 'Moj dnevnik' },
+  { to: '/omiljene', label: 'Omiljene' },
+  { to: '/obavestenja', label: 'Obaveštenja' },
+  { to: '/profil', label: 'Profil' },
+  { to: '/admin', label: 'Admin' },
+]
+
+export default function Layout() {
+  const { user, signOut } = useAuth()
+
+  return (
+    <>
+      <header className="header">
+        <span className="brand">Planinarske staze</span>
+        <nav>
+          {LINKS.map((link) => (
+            <NavLink key={link.to} to={link.to} end={link.to === '/'}>
+              {link.label}
+            </NavLink>
+          ))}
+          {user ? (
+            <button type="button" onClick={signOut}>
+              Odjava
+            </button>
+          ) : (
+            <NavLink to="/prijava">Prijava</NavLink>
+          )}
+        </nav>
+      </header>
+      <main className="content">
+        <Outlet />
+      </main>
+    </>
+  )
+}

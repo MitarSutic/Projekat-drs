@@ -1,0 +1,22 @@
+# Tajne i lokalna podesavanja
+.env
+.env.*
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+dist/
+*.log
+
+# Editori i sistem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
