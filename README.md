@@ -57,6 +57,8 @@ Testovi (iz foldera `engine`):
 .\venv\Scripts\python -m pytest
 ```
 
+Opis svih testova: [docs/TEST_SPECIFIKACIJA.md](docs/TEST_SPECIFIKACIJA.md).
+
 ## Tabele u bazi i administrator
 
 `.env` mora da sadrži `ADMIN_EMAIL` i `ADMIN_PASSWORD`. Komande se pokreću iz foldera `engine`.

@@ -1,0 +1,150 @@
+# Test specifikacija
+
+Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
+
+```
+.\venv\Scripts\python -m pytest            # svi testovi (44)
+.\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
+```
+
+Testovi ne traže pokrenute servise: baza, Redis, Open-Meteo i Socket.IO su zamenjeni
+lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
+
+## Pregled
+
+| Fajl | Oblast | Broj testova |
+|---|---|---|
+| `tests/test_health.py` | Provera stanja sistema i format grešaka | 3 |
+| `tests/test_models.py` | Modeli baze i lozinke | 4 |
+| `tests/test_worker.py` | Red poslova i worker | 3 |
+| `tests/test_weather.py` | Open-Meteo klijent, keš, circuit breaker, servis prognoze | 17 |
+| `tests/test_weather_api.py` | Ruta `GET /api/trails/<id>/weather` | 5 |
+| `tests/test_storm.py` | Upozorenja o nevremenu | 12 |
+| | **Ukupno** | **44** |
+
+Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
+
+## Korišćeni lažni objekti
+
+| Objekat | Gde | Šta zamenjuje |
+|---|---|---|
+| `FakeRedis` | `test_weather.py`, `test_worker.py` | Redis. U `test_weather.py` ima ručni sat (`now`), pa se istek ključeva proverava bez čekanja. |
+| `FakeResponse` / `http_get` | `test_weather.py` | HTTP odgovor Open-Meteo-a (status, JSON). |
+| `make_fetcher` | `test_weather.py` | Funkciju koja zove API; vraća zadate odgovore ili greške i broji pozive. |
+| `monkeypatch` | više fajlova | Zamena funkcija (`check_database`, `load_summit`, `get_conditions`...). |
+| `Recorder` | `test_storm.py` | Upis obaveštenja i slanje događaja; pamti šta je poslato. |
+
+## test_health.py: stanje sistema
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_health_ok` | Baza i Redis rade | `GET /api/health` vraća 200 i `status: ok` |
+| `test_health_reports_unavailable_service` | Redis ne radi | 503, servis `redis` je `unavailable`, `database` je `ok` |
+| `test_unknown_route_uses_common_error_format` | Nepostojeća putanja | 404 u zajedničkom obliku `{"error": {"code": "not_found", ...}}` |
+
+## test_models.py: baza i korisnik
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_all_tables_are_defined` | Spisak tabela | Tačno 12 tabela iz specifikacije, nijedna višak ili manjak |
+| `test_tables_compile_for_postgresql` | SQL za PostgreSQL | Sve tabele se prevode u `CREATE TABLE` bez greške |
+| `test_password_is_hashed` | Lozinka | Čuva se heš, ne tekst; ispravna lozinka prolazi, pogrešna ne |
+| `test_email_is_normalized` | E-mail | Razmaci se brišu, slova postaju mala |
+
+## test_worker.py: red poslova
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_enqueue_adds_job_to_queue` | `enqueue` | Posao se upisuje u `queue:jobs` sa `id`, `type` i `payload` |
+| `test_ping_job_saves_result` | Posao `ping` | Rezultat se upisuje u Redis pod ključem posla |
+| `test_unknown_job_type_is_rejected` | Nepoznat tip | Podiže se `ValueError` |
+
+## test_weather.py: prognoza
+
+### Klijent za Open-Meteo
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_parse_forecast_extracts_values` | Čitanje odgovora | Trenutni uslovi, 24 sata i 3 dana prognoze |
+| `test_fetch_forecast_uses_timeout_and_coordinates` | Parametri poziva | Timeout 5 s, prosleđene koordinate, `forecast_days=3` |
+| `test_fetch_forecast_wraps_errors` (2 slučaja) | HTTP 500 i odgovor bez očekivanih polja | `WeatherError` |
+| `test_fetch_forecast_wraps_timeout` | Predugo čekanje | `WeatherError` |
+
+### Keš
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_cache_keys_round_coordinates` | Ključevi | Koordinate se zaokružuju na 2 decimale: bliske tačke dele ključ, udaljene ne |
+| `test_fresh_expires_but_stale_remains` | Rokovi | Svež unos nestaje posle 30 min, rezervni posle 6 h |
+| `test_invalidate_removes_both_copies` | Brisanje | Nestaju i svež i rezervni unos |
+
+### Circuit breaker
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_breaker_opens_after_five_failures` | Otvaranje | Prve 4 greške propuštaju pozive, 5. otvara breaker |
+| `test_breaker_allows_single_probe_after_open_period` | Poluotvoreno stanje | Posle 60 s tačno jedan probni poziv; drugi istovremeni je odbijen |
+| `test_failed_probe_reopens_and_success_closes` | Ishod probe | Neuspeh ponovo otvara, uspeh zatvara breaker |
+| `test_success_resets_failure_count` | Brojač | Uspeh poništava prethodne greške |
+
+### Servis `get_conditions`
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_second_call_is_served_from_cache` | Keš | Drugi poziv ne zove API, `stale` je `false` |
+| `test_api_failure_falls_back_to_stale_copy` | Rezervna kopija | API ne radi, svež keš istekao: vraća se rezervna kopija, `stale: true`, napomena „nisu aktuelni“ |
+| `test_no_data_at_all_raises_unavailable` | Bez ikakvih podataka | `WeatherUnavailable` |
+| `test_open_breaker_stops_api_calls` | Zaštita API-ja | Posle 5 grešaka šesti poziv ne stiže do API-ja |
+| `test_recovery_after_open_period` | Oporavak | Posle 60 s probni poziv uspeva i breaker je zatvoren |
+
+## test_weather_api.py: ruta prognoze
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_requires_login` | Poziv bez tokena | 401 |
+| `test_returns_conditions_for_summit` | Uspešan odgovor | 200, `trail_id`, koordinate vrha, prognoza, `stale: false` |
+| `test_stale_copy_is_marked` | Rezervna kopija | `stale: true` i napomena u odgovoru |
+| `test_unknown_trail_is_404` | Nepostojeća staza | 404, kod `trail_not_found` |
+| `test_no_data_is_503` | Nema nikakvih podataka | 503, kod `weather_unavailable` |
+
+## test_storm.py: upozorenja o nevremenu
+
+### Pragovi
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_calm_weather_has_no_reasons` | Mirno vreme | Nema razloga |
+| `test_each_threshold_is_detected` | Vetar, padavine, grmljavina | Svaki uslov daje svoj razlog |
+| `test_values_at_threshold_are_not_storm` | Tačno na pragu (60 km/h, 10 mm/h) | Nije nevreme (prag je „iznad“) |
+| `test_custom_thresholds_are_respected` | Pragovi iz `.env` | Niži prag detektuje vetar od 45 km/h |
+
+### Ciklus provere
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_storm_creates_notifications_and_pushes_to_followers` | Nevreme na praćenoj stazi | Jedno obaveštenje po stazi, događaj ide svakom pratiocu |
+| `test_calm_weather_sends_nothing` | Mirno vreme | Ništa se ne šalje |
+| `test_same_alert_is_not_repeated_within_24h` | Duplikati | Isto upozorenje se ne ponavlja 24 h, posle toga ponovo ide |
+| `test_stale_data_does_not_trigger_alerts` | Stari podaci | Nema upozorenja na osnovu rezervne kopije |
+| `test_unavailable_forecast_is_skipped` | Nema prognoze | Staza se preskače, ciklus ne pada |
+| `test_failed_save_allows_retry_in_next_cycle` | Greška upisa u bazu | Oznaka „poslato“ se briše, sledeći ciklus pokušava ponovo |
+| `test_push_failure_does_not_stop_other_followers` | Greška slanja jednom korisniku | Ostali pratioci svejedno dobijaju događaj |
+
+### Satna prognoza
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_hourly_forecast_starts_at_current_hour` | Prozor od 24 h | Počinje od tekućeg sata, ne od ponoći |
+
+## Šta testovi ne pokrivaju
+
+- Upite prema pravoj bazi: `find_followed_trails` i `create_notifications` proveravaju se ručno, posle `seed_demo.py` (vidi README, „Provera upozorenja uživo“).
+- Stvaran poziv Open-Meteo-a i stvarnu Socket.IO vezu (ručno: `listen_alerts.py`).
+- Docker izgradnju i pokretanje svih servisa (ručno: `docker compose up -d --build`).
+- Klijent (React): za sada nema automatskih testova.
+
+## Dodavanje novih testova
+
+1. Napravite `tests/test_<oblast>.py`; funkcije počinju sa `test_`.
+2. Spoljne veze (baza, Redis, API) zamenite lažnim objektima, kao u postojećim fajlovima.
+3. Posle dodavanja ažurirajte tabele iznad i ukupan broj.
