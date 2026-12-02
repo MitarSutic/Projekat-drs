@@ -3,7 +3,7 @@
 Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
 
 ```
-.\venv\Scripts\python -m pytest            # svi testovi (44)
+.\venv\Scripts\python -m pytest            # svi testovi (59)
 .\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
 ```
 
@@ -20,7 +20,8 @@ lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
 | `tests/test_weather.py` | Open-Meteo klijent, keš, circuit breaker, servis prognoze | 17 |
 | `tests/test_weather_api.py` | Ruta `GET /api/trails/<id>/weather` | 5 |
 | `tests/test_storm.py` | Upozorenja o nevremenu | 12 |
-| | **Ukupno** | **44** |
+| `tests/test_auth.py` | Registracija, prijava, blokada, odjava, uloge | 15 |
+| | **Ukupno** | **59** |
 
 Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
 
@@ -32,6 +33,8 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `FakeResponse` / `http_get` | `test_weather.py` | HTTP odgovor Open-Meteo-a (status, JSON). |
 | `make_fetcher` | `test_weather.py` | Funkciju koja zove API; vraća zadate odgovore ili greške i broji pozive. |
 | `monkeypatch` | više fajlova | Zamena funkcija (`check_database`, `load_summit`, `get_conditions`...). |
+| `FakeAuthRedis` | `conftest.py` (svi testovi) | Redis za prijavu i crnu listu tokena. Ima ručni sat (`now`) za istek blokade. |
+| `FakeUsers` | `test_auth.py` | Tabelu korisnika (`find_user_by_email`, `save_user`, `load_user`). |
 | `Recorder` | `test_storm.py` | Upis obaveštenja i slanje događaja; pamti šta je poslato. |
 
 ## test_health.py: stanje sistema
@@ -135,6 +138,43 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | Test | Proverava | Očekivano |
 |---|---|---|
 | `test_hourly_forecast_starts_at_current_hour` | Prozor od 24 h | Počinje od tekućeg sata, ne od ponoći |
+
+## test_auth.py: nalozi i uloge
+
+### Registracija
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_register_creates_hiker_and_returns_token` | Uspešna registracija | 201, token, uloga `HIKER`, razmaci obrisani, email malim slovima, lozinka heširana i nije u odgovoru |
+| `test_register_ignores_role_from_request` | Pokušaj da se pošalje `role: ADMIN` | Nalog je ipak `HIKER` |
+| `test_register_validates_fields` | Neispravni podaci | 422 sa greškom za svako loše polje (`firstName`, `email`, `password`, `gender`, `birthDate`) |
+| `test_register_rejects_taken_email` | Postojeći email | 409, kod `email_taken` |
+
+### Prijava i blokada
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_login_returns_token_and_user` | Ispravna prijava (email sa razmacima i velikim slovima) | 200, token i korisnik |
+| `test_wrong_password_reports_attempts_left` | Pogrešna lozinka | 401, `invalid_credentials`, `attemptsLeft: 2` |
+| `test_unknown_email_gets_same_answer` | Nepostojeći email | Isti odgovor kao za pogrešnu lozinku |
+| `test_third_failure_locks_account_for_15_minutes` | 3 greške zaredom | Treća vraća 429; četvrta (i sa ispravnom lozinkom) 429 `account_locked`; posle 15 min prijava prolazi |
+| `test_successful_login_resets_failures` | Uspešna prijava posle grešaka | Brojač grešaka kreće od nule |
+
+### Odjava
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_logout_revokes_token` | Token posle odjave | Odjava 204, isti token zatim dobija 401 `token_revoked` |
+| `test_logout_requires_login` | Odjava bez tokena | 401 |
+
+### Provera uloga (`role_required`)
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_role_required_without_token_is_401` | Bez tokena | 401 |
+| `test_role_required_rejects_wrong_role` | Planinar na ruti za admina | 403, kod `forbidden` |
+| `test_role_required_allows_matching_role` | Admin na ruti za admina | 200 |
+| `test_deleted_user_token_is_rejected` | Token korisnika koji više ne postoji | 401, kod `user_not_found` |
 
 ## Šta testovi ne pokrivaju
 
