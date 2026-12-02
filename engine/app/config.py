@@ -57,6 +57,14 @@ class Config:
         }
         self.SCHEDULER_INTERVAL_SECONDS = int(os.getenv("SCHEDULER_INTERVAL_SECONDS", "1800"))
 
+        # Imejl (SMTP, u razvoju Mailtrap). Bez MAIL_SERVER imejl se samo ispisuje u log worker-a.
+        self.MAIL_SERVER = os.getenv("MAIL_SERVER", "")
+        self.MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
+        self.MAIL_USERNAME = os.getenv("MAIL_USERNAME", "")
+        self.MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")
+        self.MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "1") == "1"
+        self.MAIL_FROM = os.getenv("MAIL_FROM", "Planinarske staze <noreply@drs26.local>")
+
 
 def check_required(config) -> None:
     missing = [key for key in REQUIRED if not config.get(key)]
