@@ -144,6 +144,27 @@ docker compose exec engine python seed_demo.py        # Docker
 
 Bezbedno je pokrenuti više puta. Za potpuno čist početak: `docker compose down -v`.
 
+## Prognoza i upozorenja o nevremenu
+
+- **Ruta:** `GET /api/trails/<id>/weather` (traži prijavu). Vraća trenutne uslove, satnu prognozu za 24 h i dnevnu za 3 dana, uz `stale` i `note` kada je prikazana rezervna kopija.
+- **Izvor:** Open-Meteo (bez ključa), timeout 5 s.
+- **Keš (Redis):** svež 30 min, rezervna kopija 6 h. **Circuit breaker:** posle 5 grešaka zaredom nema poziva 60 s, pa jedan probni poziv.
+- **Upozorenja:** scheduler u workeru na svakih `SCHEDULER_INTERVAL_SECONDS` proverava staze koje neko prati. Pragovi: vetar `STORM_WIND_KMH` (60), padavine `STORM_PRECIPITATION_MM_H` (10) i grmljavina. Pratioci dobijaju zapis u `notifications` i Socket.IO događaj `storm:alert`. Isto upozorenje se za jednu stazu šalje najviše jednom na 24 h.
+- **Promena podešavanja:** posle izmene `.env` pokrenite `docker compose up -d` (bez `--build`).
+
+### Provera upozorenja uživo
+
+Potrebni su test podaci (odeljak ispod) i pokrenut Engine.
+
+1. U `.env` privremeno postavite `STORM_WIND_KMH=1` (posle probe vratite na 60) i pokrenite `docker compose up -d`.
+2. U jednom prozoru: `cd engine`, pa `.\venv\Scripts\python listen_alerts.py ana@example.com`.
+3. U drugom obrišite ključeve poslatih upozorenja i restartujte worker:
+   ```
+   docker compose exec redis sh -c 'redis-cli -a "$REDIS_PASSWORD" --scan --pattern "alert:*" | xargs -r redis-cli -a "$REDIS_PASSWORD" del'
+   docker compose restart worker
+   ```
+4. U prvom prozoru treba da se ispiše `storm:alert` za svaku stazu koju Ana prati. Zapisi se vide sa: `docker compose exec db psql -U drs -d drs26 -c "select user_id, trail_id, type from notifications;"`.
+
 ## Zaustavljanje
 
 ```powershell
