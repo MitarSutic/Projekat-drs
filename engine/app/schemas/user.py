@@ -1,5 +1,17 @@
-"""Kako se korisnik šalje klijentu (camelCase, bez lozinke)."""
+"""Profil korisnika: kako se šalje klijentu (camelCase, bez lozinke) i šta sme da se menja."""
+from marshmallow import fields
+
 from ..models import User
+from .auth import REQUIRED, UserDataSchema, password_field
+
+
+class ProfileSchema(UserDataSchema):
+    """Izmena profila. Lozinka se menja samo ako je poslata nova, uz trenutnu lozinku."""
+
+    current_password = fields.String(
+        load_only=True, data_key="currentPassword", error_messages=REQUIRED
+    )
+    new_password = password_field("newPassword", required=False)
 
 
 def _iso(value):

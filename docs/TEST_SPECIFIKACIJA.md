@@ -3,7 +3,7 @@
 Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
 
 ```
-.\venv\Scripts\python -m pytest            # svi testovi (59)
+.\venv\Scripts\python -m pytest            # svi testovi (73)
 .\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
 ```
 
@@ -21,7 +21,8 @@ lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
 | `tests/test_weather_api.py` | Ruta `GET /api/trails/<id>/weather` | 5 |
 | `tests/test_storm.py` | Upozorenja o nevremenu | 12 |
 | `tests/test_auth.py` | Registracija, prijava, blokada, odjava, uloge | 15 |
-| | **Ukupno** | **59** |
+| `tests/test_users.py` | Profil, slika profila, čitanje slika | 14 |
+| | **Ukupno** | **73** |
 
 Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
 
@@ -34,7 +35,7 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `make_fetcher` | `test_weather.py` | Funkciju koja zove API; vraća zadate odgovore ili greške i broji pozive. |
 | `monkeypatch` | više fajlova | Zamena funkcija (`check_database`, `load_summit`, `get_conditions`...). |
 | `FakeAuthRedis` | `conftest.py` (svi testovi) | Redis za prijavu i crnu listu tokena. Ima ručni sat (`now`) za istek blokade. |
-| `FakeUsers` | `test_auth.py` | Tabelu korisnika (`find_user_by_email`, `save_user`, `load_user`). |
+| `FakeUsers` | `test_auth.py`, `test_users.py` | Tabelu korisnika (`find_user_by_email`, `save_user`, `load_user`). |
 | `Recorder` | `test_storm.py` | Upis obaveštenja i slanje događaja; pamti šta je poslato. |
 
 ## test_health.py: stanje sistema
@@ -175,6 +176,36 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `test_role_required_rejects_wrong_role` | Planinar na ruti za admina | 403, kod `forbidden` |
 | `test_role_required_allows_matching_role` | Admin na ruti za admina | 200 |
 | `test_deleted_user_token_is_rejected` | Token korisnika koji više ne postoji | 401, kod `user_not_found` |
+
+## test_users.py: profil i slike
+
+### Podaci profila
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_get_me_requires_login` | Bez tokena | 401 |
+| `test_get_me_returns_profile` | Pregled profila | Svi podaci korisnika u camelCase obliku |
+| `test_update_me_changes_data_but_not_role` | Izmena podataka, uz pokušaj slanja `role: ADMIN` | 200, podaci izmenjeni, uloga ostaje `HIKER` |
+| `test_update_me_validates_fields` | Prazno obavezno polje | 422 sa greškom za to polje |
+| `test_update_me_rejects_taken_email` | Tuđi email | 409 |
+| `test_change_password_needs_correct_current_password` | Nova lozinka uz pogrešnu trenutnu | 422 za `currentPassword`, lozinka nije promenjena |
+| `test_change_password` | Nova lozinka uz tačnu trenutnu | Prijava radi sa novom lozinkom |
+
+### Slika profila
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_avatar_accepts_png_and_jpg` (2 slučaja) | PNG i JPG | 200, slika sačuvana sa ispravnim tipom, `avatarImageId` u odgovoru |
+| `test_avatar_rejects_other_files` | Fajl sa imenom `.png` koji nije slika | 415 (tip se proverava po sadržaju, ne po imenu) |
+| `test_avatar_rejects_more_than_5_mb` | Slika veća od 5 MB | 413 |
+| `test_avatar_requires_file` | Zahtev bez fajla | 422, kod `image_missing` |
+
+### Čitanje slike
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_image_is_public_and_returns_bytes` | `GET /api/images/<id>` bez tokena | 200, ispravan tip i sadržaj |
+| `test_unknown_image_is_404` | Nepostojeća slika | 404 |
 
 ## Šta testovi ne pokrivaju
 

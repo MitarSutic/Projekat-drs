@@ -37,7 +37,7 @@ class BaseSchema(Schema):
         if not isinstance(data, dict):
             return data
         cleaned = {
-            key: value.strip() if isinstance(value, str) and key != "password" else value
+            key: value.strip() if isinstance(value, str) and "password" not in key.lower() else value
             for key, value in data.items()
         }
         if isinstance(cleaned.get("email"), str):
@@ -45,19 +45,25 @@ class BaseSchema(Schema):
         return cleaned
 
 
-class RegisterSchema(BaseSchema):
+def password_field(data_key: str = "password", required: bool = True) -> fields.String:
+    return fields.String(
+        required=required,
+        load_only=True,
+        data_key=data_key,
+        error_messages=REQUIRED,
+        validate=validate.Length(min=8, max=128, error="Lozinka mora imati od 8 do 128 znakova."),
+    )
+
+
+class UserDataSchema(BaseSchema):
+    """Lični podaci korisnika: isti su pri registraciji i izmeni profila."""
+
     first_name = text_field("firstName", 50)
     last_name = text_field("lastName", 50)
     email = fields.Email(
         required=True,
         validate=validate.Length(max=255),
         error_messages={**REQUIRED, "invalid": "Email nije ispravan."},
-    )
-    password = fields.String(
-        required=True,
-        load_only=True,
-        error_messages=REQUIRED,
-        validate=validate.Length(min=8, max=128, error="Lozinka mora imati od 8 do 128 znakova."),
     )
     birth_date = fields.Date(
         required=True,
@@ -74,6 +80,10 @@ class RegisterSchema(BaseSchema):
     country = text_field("country", 80)
     street = text_field("street", 120)
     street_number = text_field("streetNumber", 20)
+
+
+class RegisterSchema(UserDataSchema):
+    password = password_field()
 
 
 class LoginSchema(BaseSchema):
