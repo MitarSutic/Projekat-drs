@@ -131,6 +131,19 @@ docker compose ps
 - Adresa Engine-a (`VITE_API_URL`) se ugrađuje u klijent pri izgradnji, pa se posle njene promene ponovo radi `--build`.
 - Ne pokrećte istovremeno Docker verziju i ručno pokrenut Engine/klijent (zauzeti portovi). Za razvoj koristite `docker compose up -d db redis`.
 
+## Test podaci (za razvoj i odbranu)
+
+Prave 5 korisnika (2 autora, 3 planinara), 6 staza sa koordinatama vrhova, ocene, praćenja, komentare i prelaske.
+Svi nalozi imaju lozinku `Demo1234!`, a e-mail adrese ispisuje skripta (npr. `ana@example.com`).
+
+```
+cd engine
+python seed_demo.py                                   # ručno pokrenut Engine
+docker compose exec engine python seed_demo.py        # Docker
+```
+
+Bezbedno je pokrenuti više puta. Za potpuno čist početak: `docker compose down -v`.
+
 ## Zaustavljanje
 
 ```powershell
