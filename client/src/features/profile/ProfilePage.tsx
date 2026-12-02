@@ -13,6 +13,7 @@ import {
   type UserFormData,
 } from '../auth/UserDataFields'
 import '../auth/auth.css'
+import AuthorRequest from './AuthorRequest'
 import './profile.css'
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024
@@ -53,6 +54,7 @@ export default function ProfilePage() {
         if (!active) return
         setProfile(loaded)
         setForm(toForm(loaded))
+        updateUser(loaded) // npr. uloga se promenila kada je admin odobrio zahtev
       })
       .catch((error: unknown) => {
         if (active) setLoadError(readApiError(error).message)
@@ -60,7 +62,7 @@ export default function ProfilePage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [updateUser])
 
   function applyProfile(updated: Profile) {
     setProfile(updated)
@@ -220,6 +222,8 @@ export default function ProfilePage() {
           {saving ? 'Čuvanje…' : 'Sačuvaj izmene'}
         </button>
       </form>
+
+      <AuthorRequest role={profile.role} />
     </section>
   )
 }
