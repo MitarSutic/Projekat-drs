@@ -57,6 +57,8 @@ tests/conftest.py u svim testovima zamenjuje Redis za prijavu lažnim, pa testov
 - **Socket.IO**: klijent šalje JWT u `auth.token`; server ga stavlja u sobu `user:<id>`
   (`app/sockets/__init__.py`). Događaji: `storm:alert` (pratiocima staze),
   `role_request:new` (svakom adminu, nov zahtev za ulogu autora).
+  Na klijentu vezu otvara i zatvara samo `SocketProvider` (posle prijave, sa tokenom; pri odjavi je
+  prekida). Stranice ne zovu `connect`/`disconnect`, nego slušaju događaj sa `useSocketEvent(ime, fn)`.
 - **Dugotrajni ili spoljni poslovi** (izveštaji, PDF, slanje) idu u worker preko
   `app.services.queue.enqueue(tip, payload)` i nova funkcija se upisuje u `worker/jobs/__init__.py`
   (`HANDLERS`). Ruta ne čeka završetak posla.

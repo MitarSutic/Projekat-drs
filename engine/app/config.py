@@ -1,5 +1,6 @@
 """Sva podešavanja dolaze iz promenljivih okruženja (fajl .env u korenu projekta)."""
 import os
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -35,6 +36,8 @@ class Config:
         self.DEBUG = os.getenv("FLASK_DEBUG", "0") == "1"
         self.SECRET_KEY = os.getenv("SECRET_KEY", "")
         self.JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "")
+        # koliko sati važi token posle prijave (podrazumevano bi bilo samo 15 min)
+        self.JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=int(os.getenv("JWT_ACCESS_TOKEN_HOURS", "8")))
 
         self.ENGINE_HOST = os.getenv("ENGINE_HOST", "127.0.0.1")
         self.ENGINE_PORT = int(os.getenv("ENGINE_PORT", "5000"))
