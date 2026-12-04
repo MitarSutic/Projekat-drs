@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, request
 
 from ..errors import ApiError
 from ..extensions import db, get_redis
-from ..models import HikeLog, Role, RoleRequest, RoleRequestStatus, Trail, User
+from ..models import Comment, HikeLog, Image, Role, RoleRequest, RoleRequestStatus, Trail, User
 from ..schemas.user import user_json
 from ..services import auth as auth_service
 from ..services import role_requests as role_service
@@ -23,12 +23,37 @@ def list_users() -> list[User]:
     return list(db.session.scalars(db.select(User).order_by(User.created_at.desc(), User.id.desc())))
 
 
+def user_image_ids(user: User) -> set[int]:
+    """Sve slike koje nestaju sa korisnikom: profil, njegove staze, komentari i prelasci,
+    kao i komentari i prelasci drugih korisnika na njegovim stazama (i njih baza briše)."""
+    trail_ids = db.select(Trail.id).where(Trail.author_id == user.id)
+    queries = [
+        db.select(Trail.image_id).where(Trail.author_id == user.id),
+        db.select(Comment.image_id).where(
+            db.or_(Comment.user_id == user.id, Comment.trail_id.in_(trail_ids))
+        ),
+        db.select(HikeLog.image_id).where(
+            db.or_(HikeLog.user_id == user.id, HikeLog.trail_id.in_(trail_ids))
+        ),
+    ]
+    ids = {user.avatar_image_id}
+    for query in queries:
+        ids.update(db.session.scalars(query))
+    ids.discard(None)
+    return ids
+
+
 def delete_user(user: User) -> None:
-    """Briše korisnika; baza kaskadno briše njegove staze, ocene, komentare, prelaske..."""
-    avatar = user.avatar
+    """Briše korisnika i sve njegove slike.
+
+    Baza kaskadno briše staze, ocene, komentare, prelaske..., ali ne i slike
+    (tabela images), pa ih ovde brišemo posebno.
+    """
+    image_ids = user_image_ids(user)
     db.session.delete(user)
-    if avatar is not None:
-        db.session.delete(avatar)
+    db.session.flush()
+    if image_ids:
+        db.session.execute(db.delete(Image).where(Image.id.in_(image_ids)))
     db.session.commit()
     try:
         # liste popularnih staza i top autora više ne važe

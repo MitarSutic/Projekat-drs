@@ -10,7 +10,7 @@ import {
 } from '../../api/roleRequests'
 import type { Profile } from '../../api/users'
 import { useAuth } from '../../auth/context'
-import { socket } from '../../socket/socket'
+import { useSocketEvent } from '../../socket/useSocketEvent'
 import { ROLE_LABELS } from '../../types'
 import './admin.css'
 
@@ -106,20 +106,12 @@ export default function AdminPage() {
       .catch((failure: unknown) => setError(readApiError(failure).message))
   }, [])
 
-  // novi zahtevi stižu uživo, bez osvežavanja stranice
-  useEffect(() => {
-    const onNewRequest = (request: RoleRequest) => {
-      setRequests((current) => (current.some((r) => r.id === request.id) ? current : [request, ...current]))
-      setNotice(`Nov zahtev za autora: ${request.user.firstName} ${request.user.lastName}`)
-      refreshStats()
-    }
-    socket.on(NEW_REQUEST_EVENT, onNewRequest)
-    socket.disconnect().connect() // ponovno povezivanje šalje trenutni token, pa server zna da je ovo admin
-    return () => {
-      socket.off(NEW_REQUEST_EVENT, onNewRequest)
-      socket.disconnect()
-    }
-  }, [refreshStats])
+  // novi zahtevi stižu uživo, bez osvežavanja stranice (vezu drži SocketProvider)
+  useSocketEvent<RoleRequest>(NEW_REQUEST_EVENT, (request) => {
+    setRequests((current) => (current.some((r) => r.id === request.id) ? current : [request, ...current]))
+    setNotice(`Nov zahtev za autora: ${request.user.firstName} ${request.user.lastName}`)
+    refreshStats()
+  })
 
   function onDecided(decided: RoleRequest) {
     setRequests((current) => current.filter((r) => r.id !== decided.id))

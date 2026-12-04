@@ -3,7 +3,7 @@
 Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
 
 ```
-.\venv\Scripts\python -m pytest            # svi testovi (93)
+.\venv\Scripts\python -m pytest            # svi testovi (95)
 .\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
 ```
 
@@ -20,11 +20,11 @@ lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
 | `tests/test_weather.py` | Open-Meteo klijent, keš, circuit breaker, servis prognoze | 17 |
 | `tests/test_weather_api.py` | Ruta `GET /api/trails/<id>/weather` | 5 |
 | `tests/test_storm.py` | Upozorenja o nevremenu | 12 |
-| `tests/test_auth.py` | Registracija, prijava, blokada, odjava, uloge | 15 |
+| `tests/test_auth.py` | Registracija, prijava, blokada, odjava, uloge | 17 |
 | `tests/test_users.py` | Profil, slika profila, čitanje slika | 14 |
 | `tests/test_role_requests.py` | Zahtev za autora, odluka admina, imejl | 12 |
 | `tests/test_admin.py` | Admin: korisnici, brisanje, statistika | 8 |
-| | **Ukupno** | **93** |
+| | **Ukupno** | **95** |
 
 Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
 
@@ -164,6 +164,8 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `test_unknown_email_gets_same_answer` | Nepostojeći email | Isti odgovor kao za pogrešnu lozinku |
 | `test_third_failure_locks_account_for_15_minutes` | 3 greške zaredom | Treća vraća 429; četvrta (i sa ispravnom lozinkom) 429 `account_locked`; posle 15 min prijava prolazi |
 | `test_successful_login_resets_failures` | Uspešna prijava posle grešaka | Brojač grešaka kreće od nule |
+| `test_login_rejects_too_long_input` | Email ili lozinka duži od 255 znakova | 422 za oba polja |
+| `test_token_is_valid_for_8_hours_by_default` | Trajanje tokena bez `JWT_ACCESS_TOKEN_HOURS` | Token važi tačno 8 sati |
 
 ### Odjava
 
@@ -244,7 +246,7 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 ## Šta testovi ne pokrivaju
 
 - Upite prema pravoj bazi: `find_followed_trails` i `create_notifications` proveravaju se ručno, posle `seed_demo.py` (vidi README, „Provera upozorenja uživo“).
-- Upite prema pravoj bazi za korisnike i zahteve (`list_users`, `delete_user`, `load_stats`...): proveravaju se ručno u admin panelu.
+- Upite prema pravoj bazi za korisnike i zahteve (`list_users`, `delete_user`, `user_image_ids`, `load_stats`...): proveravaju se ručno u admin panelu. Brisanje slika: posle brisanja korisnika `select count(*) from images;` treba da se smanji za broj njegovih slika (profil, staze, komentari, prelasci).
 - Stvarno slanje imejla (ručno: Mailtrap) i događaj `role_request:new` uživo (ručno: admin panel otvoren u drugom pregledaču).
 - Stvaran poziv Open-Meteo-a i stvarnu Socket.IO vezu (ručno: `listen_alerts.py`).
 - Docker izgradnju i pokretanje svih servisa (ručno: `docker compose up -d --build`).

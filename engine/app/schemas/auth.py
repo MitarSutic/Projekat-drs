@@ -87,5 +87,13 @@ class RegisterSchema(UserDataSchema):
 
 
 class LoginSchema(BaseSchema):
-    email = fields.String(required=True, error_messages=REQUIRED)
-    password = fields.String(required=True, error_messages=REQUIRED)
+    email = fields.String(
+        required=True,
+        error_messages=REQUIRED,
+        validate=validate.Length(min=1, max=255, error="Email može imati najviše 255 znakova."),
+    )
+    password = fields.String(
+        required=True,
+        error_messages=REQUIRED,
+        validate=validate.Length(min=1, max=255, error="Lozinka može imati najviše 255 znakova."),
+    )

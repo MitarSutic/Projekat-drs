@@ -2,6 +2,8 @@
 import itertools
 from datetime import date
 
+import jwt as pyjwt
+
 import pytest
 from flask_jwt_extended import create_access_token
 
@@ -193,6 +195,27 @@ def test_successful_login_resets_failures(client, users):
     # brojač je od nule: dve nove greške ne zaključavaju
     login(client, password="pogresna")
     assert login(client, password="pogresna").status_code == 401
+
+
+def test_login_rejects_too_long_input(client):
+    response = client.post(
+        "/api/auth/login", json={"email": "a" * 250 + "@x.com", "password": "p" * 256}
+    )
+
+    details = response.get_json()["error"]["details"]
+    assert response.status_code == 422
+    assert set(details) == {"email", "password"}
+
+
+def test_token_is_valid_for_8_hours_by_default(monkeypatch):
+    monkeypatch.delenv("JWT_ACCESS_TOKEN_HOURS", raising=False)
+    app = create_app(TEST_CONFIG)
+
+    with app.app_context():
+        token = create_access_token(identity="1")
+
+    claims = pyjwt.decode(token, options={"verify_signature": False})
+    assert claims["exp"] - claims["iat"] == 8 * 60 * 60
 
 
 # ---------- odjava ----------
