@@ -3,7 +3,7 @@
 Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
 
 ```
-.\venv\Scripts\python -m pytest            # svi testovi (44)
+.\venv\Scripts\python -m pytest            # svi testovi (95)
 .\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
 ```
 
@@ -20,7 +20,11 @@ lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
 | `tests/test_weather.py` | Open-Meteo klijent, keš, circuit breaker, servis prognoze | 17 |
 | `tests/test_weather_api.py` | Ruta `GET /api/trails/<id>/weather` | 5 |
 | `tests/test_storm.py` | Upozorenja o nevremenu | 12 |
-| | **Ukupno** | **44** |
+| `tests/test_auth.py` | Registracija, prijava, blokada, odjava, uloge | 17 |
+| `tests/test_users.py` | Profil, slika profila, čitanje slika | 14 |
+| `tests/test_role_requests.py` | Zahtev za autora, odluka admina, imejl | 12 |
+| `tests/test_admin.py` | Admin: korisnici, brisanje, statistika | 8 |
+| | **Ukupno** | **95** |
 
 Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
 
@@ -32,6 +36,10 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `FakeResponse` / `http_get` | `test_weather.py` | HTTP odgovor Open-Meteo-a (status, JSON). |
 | `make_fetcher` | `test_weather.py` | Funkciju koja zove API; vraća zadate odgovore ili greške i broji pozive. |
 | `monkeypatch` | više fajlova | Zamena funkcija (`check_database`, `load_summit`, `get_conditions`...). |
+| `FakeAuthRedis` | `conftest.py` (svi testovi) | Redis za prijavu i crnu listu tokena. Ima ručni sat (`now`) za istek blokade. |
+| `FakeUsers` | `test_auth.py`, `test_users.py` | Tabelu korisnika (`find_user_by_email`, `save_user`, `load_user`). |
+| `World` | `test_role_requests.py` | Korisnike, zahteve, događaje ka adminima i red poslova (`enqueue`). |
+| `FakeSMTP` | `test_role_requests.py` | SMTP server; pamti poslate imejlove. |
 | `Recorder` | `test_storm.py` | Upis obaveštenja i slanje događaja; pamti šta je poslato. |
 
 ## test_health.py: stanje sistema
@@ -136,9 +144,110 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 |---|---|---|
 | `test_hourly_forecast_starts_at_current_hour` | Prozor od 24 h | Počinje od tekućeg sata, ne od ponoći |
 
+## test_auth.py: nalozi i uloge
+
+### Registracija
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_register_creates_hiker_and_returns_token` | Uspešna registracija | 201, token, uloga `HIKER`, razmaci obrisani, email malim slovima, lozinka heširana i nije u odgovoru |
+| `test_register_ignores_role_from_request` | Pokušaj da se pošalje `role: ADMIN` | Nalog je ipak `HIKER` |
+| `test_register_validates_fields` | Neispravni podaci | 422 sa greškom za svako loše polje (`firstName`, `email`, `password`, `gender`, `birthDate`) |
+| `test_register_rejects_taken_email` | Postojeći email | 409, kod `email_taken` |
+
+### Prijava i blokada
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_login_returns_token_and_user` | Ispravna prijava (email sa razmacima i velikim slovima) | 200, token i korisnik |
+| `test_wrong_password_reports_attempts_left` | Pogrešna lozinka | 401, `invalid_credentials`, `attemptsLeft: 2` |
+| `test_unknown_email_gets_same_answer` | Nepostojeći email | Isti odgovor kao za pogrešnu lozinku |
+| `test_third_failure_locks_account_for_15_minutes` | 3 greške zaredom | Treća vraća 429; četvrta (i sa ispravnom lozinkom) 429 `account_locked`; posle 15 min prijava prolazi |
+| `test_successful_login_resets_failures` | Uspešna prijava posle grešaka | Brojač grešaka kreće od nule |
+| `test_login_rejects_too_long_input` | Email ili lozinka duži od 255 znakova | 422 za oba polja |
+| `test_token_is_valid_for_8_hours_by_default` | Trajanje tokena bez `JWT_ACCESS_TOKEN_HOURS` | Token važi tačno 8 sati |
+
+### Odjava
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_logout_revokes_token` | Token posle odjave | Odjava 204, isti token zatim dobija 401 `token_revoked` |
+| `test_logout_requires_login` | Odjava bez tokena | 401 |
+
+### Provera uloga (`role_required`)
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_role_required_without_token_is_401` | Bez tokena | 401 |
+| `test_role_required_rejects_wrong_role` | Planinar na ruti za admina | 403, kod `forbidden` |
+| `test_role_required_allows_matching_role` | Admin na ruti za admina | 200 |
+| `test_deleted_user_token_is_rejected` | Token korisnika koji više ne postoji | 401, kod `user_not_found` |
+
+## test_users.py: profil i slike
+
+### Podaci profila
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_get_me_requires_login` | Bez tokena | 401 |
+| `test_get_me_returns_profile` | Pregled profila | Svi podaci korisnika u camelCase obliku |
+| `test_update_me_changes_data_but_not_role` | Izmena podataka, uz pokušaj slanja `role: ADMIN` | 200, podaci izmenjeni, uloga ostaje `HIKER` |
+| `test_update_me_validates_fields` | Prazno obavezno polje | 422 sa greškom za to polje |
+| `test_update_me_rejects_taken_email` | Tuđi email | 409 |
+| `test_change_password_needs_correct_current_password` | Nova lozinka uz pogrešnu trenutnu | 422 za `currentPassword`, lozinka nije promenjena |
+| `test_change_password` | Nova lozinka uz tačnu trenutnu | Prijava radi sa novom lozinkom |
+
+### Slika profila
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_avatar_accepts_png_and_jpg` (2 slučaja) | PNG i JPG | 200, slika sačuvana sa ispravnim tipom, `avatarImageId` u odgovoru |
+| `test_avatar_rejects_other_files` | Fajl sa imenom `.png` koji nije slika | 415 (tip se proverava po sadržaju, ne po imenu) |
+| `test_avatar_rejects_more_than_5_mb` | Slika veća od 5 MB | 413 |
+| `test_avatar_requires_file` | Zahtev bez fajla | 422, kod `image_missing` |
+
+### Čitanje slike
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_image_is_public_and_returns_bytes` | `GET /api/images/<id>` bez tokena | 200, ispravan tip i sadržaj |
+| `test_unknown_image_is_404` | Nepostojeća slika | 404 |
+
+## test_role_requests.py: zahtev za ulogu autora
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_hiker_sends_request_and_admins_are_notified` | Planinar šalje zahtev | 201, status `PENDING`, adminima ide događaj uživo |
+| `test_only_one_pending_request` | Drugi zahtev dok prvi čeka | 409, kod `request_pending` |
+| `test_author_cannot_send_request` | Autor šalje zahtev | 403 |
+| `test_my_latest_request` | `GET /api/role-requests/me` | Vraća poslednji zahtev korisnika |
+| `test_only_admin_decides` | Autor pokušava da odobri | 403, uloga se ne menja |
+| `test_approve_makes_author_and_sends_email` | Odobravanje | Status `APPROVED`, datum odluke, uloga `AUTHOR`, posao `send_email` sa imejlom korisnika |
+| `test_reject_needs_reason` | Odbijanje bez razloga | 422 za `reason`, zahtev i dalje čeka, imejl ne ide |
+| `test_reject_saves_reason_and_emails_it` | Odbijanje sa razlogom | Status `REJECTED`, razlog sačuvan i naveden u imejlu, uloga ostaje `HIKER` |
+| `test_decided_request_cannot_be_decided_again` | Ponovna odluka | 409 |
+| `test_unknown_request_is_404` | Nepostojeći zahtev | 404 |
+| `test_send_email_job_uses_smtp` | Posao `send_email` u worker-u | Imejl ide preko SMTP-a sa ispravnim primaocem i naslovom |
+| `test_without_mail_server_email_is_only_logged` | Bez `MAIL_SERVER` | Imejl se samo ispisuje, SMTP se ne poziva |
+
+## test_admin.py: administracija
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_admin_routes_require_admin` | Planinar na admin rutama | 403 za sve |
+| `test_list_users` | Lista korisnika | Svi korisnici, bez lozinke |
+| `test_delete_user` | Brisanje korisnika | 204 |
+| `test_deleted_user_token_stops_working` | Token obrisanog korisnika | 401 odmah posle brisanja |
+| `test_admin_cannot_delete_self` | Admin briše sebe | 409, ništa nije obrisano |
+| `test_delete_unknown_user_is_404` | Nepostojeći korisnik | 404 |
+| `test_stats` | Brojači | Vraća statistiku |
+| `test_role_requests_filter_by_status` | `?status=` | Podrazumevano `PENDING`, `all` vraća sve, nepoznat status 422 |
+
 ## Šta testovi ne pokrivaju
 
 - Upite prema pravoj bazi: `find_followed_trails` i `create_notifications` proveravaju se ručno, posle `seed_demo.py` (vidi README, „Provera upozorenja uživo“).
+- Upite prema pravoj bazi za korisnike i zahteve (`list_users`, `delete_user`, `user_image_ids`, `load_stats`...): proveravaju se ručno u admin panelu. Brisanje slika: posle brisanja korisnika `select count(*) from images;` treba da se smanji za broj njegovih slika (profil, staze, komentari, prelasci).
+- Stvarno slanje imejla (ručno: Mailtrap) i događaj `role_request:new` uživo (ručno: admin panel otvoren u drugom pregledaču).
 - Stvaran poziv Open-Meteo-a i stvarnu Socket.IO vezu (ručno: `listen_alerts.py`).
 - Docker izgradnju i pokretanje svih servisa (ručno: `docker compose up -d --build`).
 - Klijent (React): za sada nema automatskih testova.

@@ -1,0 +1,80 @@
+/* Stranica profila. Forma koristi stilove iz features/auth/auth.css. */
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  max-width: 40rem;
+  margin: 1rem auto;
+}
+
+.profile-header h1 {
+  margin: 0;
+}
+
+.profile-header p {
+  margin: 0.2rem 0;
+}
+
+.avatar {
+  width: 6rem;
+  height: 6rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #d8e0da;
+}
+
+.avatar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1f4d36;
+  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.avatar-upload {
+  display: inline-block;
+  margin-top: 0.4rem;
+  color: #1f4d36;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.avatar-upload input {
+  display: none;
+}
+
+.profile .auth-card h2 {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+}
+
+.profile .auth-card h2 + p {
+  margin: 0;
+}
+
+.profile form.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.author-request h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+button.primary {
+  background: #1f4d36;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 0.5rem 1.2rem;
+}
+
+button.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

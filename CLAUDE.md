@@ -14,6 +14,8 @@ Imena promenljivih, funkcija i fajlova su na engleskom.
 - Engine i worker dele isti kod (`engine/`), ali su zasebni procesi. Poruke ka klijentima
   worker šalje preko Socket.IO sa Redis redom poruka (soba `user:<id>`).
 
+  sve stranice osim početne, prijave i registracije traže prijavu (App.tsx, ProtectedRoute)
+
 ## Pokretanje
 
 - Razvoj: `docker compose up -d db redis`, pa Engine (`cd engine; python run.py`) i klijent
@@ -30,9 +32,12 @@ Imena promenljivih, funkcija i fajlova su na engleskom.
 cd engine
 .\venv\Scripts\python -m pytest
 ```
+
 - Testovi ne smeju da traže pravu bazu, Redis ili internet: koristite lažne objekte
   (vidi `docs/TEST_SPECIFIKACIJA.md`). Nov kod dobija test; u specifikaciji se ažurira tabela.
 - Klijent: `npm.cmd run typecheck` i `npm.cmd run build` moraju da prolaze.
+
+tests/conftest.py u svim testovima zamenjuje Redis za prijavu lažnim, pa testovi sa tokenom rade bez pravog Redis-a.
 
 ## Pravila koja su već dogovorena (ne menjati bez dogovora u timu)
 
@@ -50,16 +55,27 @@ cd engine
   `cache:authors:top`, `weather:fresh:{lat}:{lon}`, `weather:stale:{lat}:{lon}`,
   `cb:failures`, `cb:open`, `cb:tripped`, `cb:probe`, `alert:{trail_id}:{type}`, `queue:jobs`.
 - **Socket.IO**: klijent šalje JWT u `auth.token`; server ga stavlja u sobu `user:<id>`
-  (`app/sockets/__init__.py`). Događaji: `storm:alert`.
+  (`app/sockets/__init__.py`). Događaji: `storm:alert` (pratiocima staze),
+  `role_request:new` (svakom adminu, nov zahtev za ulogu autora).
+  Na klijentu vezu otvara i zatvara samo `SocketProvider` (posle prijave, sa tokenom; pri odjavi je
+  prekida). Stranice ne zovu `connect`/`disconnect`, nego slušaju događaj sa `useSocketEvent(ime, fn)`.
 - **Dugotrajni ili spoljni poslovi** (izveštaji, PDF, slanje) idu u worker preko
   `app.services.queue.enqueue(tip, payload)` i nova funkcija se upisuje u `worker/jobs/__init__.py`
   (`HANDLERS`). Ruta ne čeka završetak posla.
+  **Imejl**: `enqueue("send_email", {"to", "subject", "body"})`. Podešavanja su `MAIL_*` u `.env`;
+  bez `MAIL_SERVER` imejl se samo ispisuje u log worker-a.
+- **Slike**: proverava ih `read_image_upload(file)` iz `app/services/images.py` (samo JPG/PNG do 5 MB,
+  tip po sadržaju fajla). Čitanje: `GET /api/images/<id>`, javno.
 - **Spoljni servisi** (Open-Meteo): uvek sa timeout-om, preko circuit breaker-a (`services/circuit_breaker.py`),
   sa rezervnom kopijom u kešu.
 - **Windows**: worker mora da radi sa `spawn` (ne oslanjati se na `fork`); kod procesa ide
   iza `if __name__ == "__main__"`. U PowerShell-u koristiti `npm.cmd`.
 - Ime Docker projekta je `drs26`. Lozinke baze i Redis-a važe od prvog pravljenja volumena
   (`docker compose down -v` ih resetuje i briše podatke).
+  - **Prijava i uloge**: rute koje traže prijavu koriste `@role_required()` iz `app/services/auth.py`,
+    a rute za određenu ulogu `@role_required(Role.AUTHOR)` (ili `Role.ADMIN`). Prijavljeni korisnik se
+    dobija sa `current_user()`; uloga se čita iz baze pri svakom zahtevu. Odgovor prijave i registracije
+    je `{token, user}`.
 
 ## Šta ne raditi
 
@@ -74,9 +90,9 @@ cd engine
 
 Dopunite tabelu (ime člana, cela, glavni fajlovi):
 
-| Član | Celina | Glavni fajlovi |
-|---|---|---|
-| (upisati) | Prijava, nalozi, uloge | `api/auth.py`, `api/users.py`, `api/role_requests.py`, `api/admin.py` |
-| (upisati) | Staze i slike | `api/trails.py`, `api/images.py` |
-| (upisati) | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`, `api/authors.py` |
-| (upisati) | Prognoza, nevreme, Docker, test podaci | `api/weather.py`, `services/weather*.py`, `services/storm.py`, `docker-compose.yml`, `seed_demo.py` |
+| Član        | Celina                                       | Glavni fajlovi                                                                                      |
+| ----------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Mitar Sutic | Prijava, nalozi, uloge                       | `api/auth.py`, `api/users.py`, `api/role_requests.py`, `api/admin.py`                               |
+| (upisati)   | Staze i slike                                | `api/trails.py`, `api/images.py`                                                                    |
+| (upisati)   | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`, `api/authors.py`   |
+| (upisati)   | Prognoza, nevreme, Docker, test podaci       | `api/weather.py`, `services/weather*.py`, `services/storm.py`, `docker-compose.yml`, `seed_demo.py` |

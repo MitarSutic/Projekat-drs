@@ -1,0 +1,72 @@
+/* Forme za prijavu i registraciju. */
+.auth-card {
+  max-width: 24rem;
+  margin: 1rem auto;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+}
+
+.auth-card.wide {
+  max-width: 40rem;
+}
+
+.auth-card h1 {
+  margin-top: 0;
+}
+
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.9rem 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field span {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.field input,
+.field select {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #b9c6bd;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.field.has-error input,
+.field.has-error select {
+  border-color: #b3261e;
+}
+
+.form-message {
+  margin: 0;
+}
+
+.auth-card button[type='submit'] {
+  align-self: flex-start;
+  background: #1f4d36;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 0.5rem 1.2rem;
+}
+
+.auth-card button[type='submit']:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -1,22 +1,7 @@
-import { useEffect, useState } from 'react'
-import { socket } from './socket'
+import { useContext } from 'react'
+import { SocketContext } from './context'
 
-/** Povezuje se na Engine i vraća da li veza radi. */
+/** Da li WebSocket veza radi. Vezu otvara i zatvara SocketProvider, ne stranica. */
 export function useSocketStatus(): boolean {
-  const [connected, setConnected] = useState(socket.connected)
-
-  useEffect(() => {
-    const onConnect = () => setConnected(true)
-    const onDisconnect = () => setConnected(false)
-    socket.on('connect', onConnect)
-    socket.on('disconnect', onDisconnect)
-    socket.connect()
-    return () => {
-      socket.off('connect', onConnect)
-      socket.off('disconnect', onDisconnect)
-      socket.disconnect()
-    }
-  }, [])
-
-  return connected
+  return useContext(SocketContext).connected
 }
