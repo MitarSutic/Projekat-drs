@@ -1,5 +1,6 @@
 """Sva podešavanja dolaze iz promenljivih okruženja (fajl .env u korenu projekta)."""
 import os
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -35,6 +36,8 @@ class Config:
         self.DEBUG = os.getenv("FLASK_DEBUG", "0") == "1"
         self.SECRET_KEY = os.getenv("SECRET_KEY", "")
         self.JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "")
+        # koliko sati važi token posle prijave (podrazumevano bi bilo samo 15 min)
+        self.JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=int(os.getenv("JWT_ACCESS_TOKEN_HOURS", "8")))
 
         self.ENGINE_HOST = os.getenv("ENGINE_HOST", "127.0.0.1")
         self.ENGINE_PORT = int(os.getenv("ENGINE_PORT", "5000"))
@@ -56,6 +59,14 @@ class Config:
             "precipitation_mm_h": float(os.getenv("STORM_PRECIPITATION_MM_H", "10")),
         }
         self.SCHEDULER_INTERVAL_SECONDS = int(os.getenv("SCHEDULER_INTERVAL_SECONDS", "1800"))
+
+        # Imejl (SMTP, u razvoju Mailtrap). Bez MAIL_SERVER imejl se samo ispisuje u log worker-a.
+        self.MAIL_SERVER = os.getenv("MAIL_SERVER", "")
+        self.MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
+        self.MAIL_USERNAME = os.getenv("MAIL_USERNAME", "")
+        self.MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")
+        self.MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "1") == "1"
+        self.MAIL_FROM = os.getenv("MAIL_FROM", "Planinarske staze <noreply@drs26.local>")
 
 
 def check_required(config) -> None:

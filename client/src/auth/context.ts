@@ -5,6 +5,8 @@ export interface AuthState {
   user: User | null
   signIn: (session: Session) => void
   signOut: () => void
+  /** Posle izmene profila: novi podaci korisnika, isti token. */
+  updateUser: (user: User) => void
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

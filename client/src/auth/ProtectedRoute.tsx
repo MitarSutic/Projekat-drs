@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import type { Role } from '../types'
 import { useAuth } from './context'
 
@@ -8,9 +8,11 @@ import { useAuth } from './context'
  */
 export default function ProtectedRoute({ roles }: { roles?: Role[] }) {
   const { user } = useAuth()
+  const location = useLocation()
 
   if (!user) {
-    return <Navigate to="/prijava" replace />
+    // posle prijave korisnik se vraća tamo gde je krenuo
+    return <Navigate to="/prijava" replace state={{ from: location.pathname }} />
   }
   if (roles && !roles.includes(user.role)) {
     return <Navigate to="/" replace />

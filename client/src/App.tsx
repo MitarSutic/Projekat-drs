@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import ProtectedRoute from './auth/ProtectedRoute'
 import Layout from './components/Layout'
 import NotFoundPage from './components/NotFoundPage'
 import AdminPage from './features/admin/AdminPage'
@@ -14,7 +15,8 @@ import TrailDetailsPage from './features/trails/TrailDetailsPage'
 import TrailFormPage from './features/trails/TrailFormPage'
 import TrailListPage from './features/trails/TrailListPage'
 
-// Kada prijava proradi, rute zaštititi komponentom auth/ProtectedRoute.
+// Bez prijave su dostupne samo početna, prijava i registracija.
+// Rute samo za neku ulogu: <Route element={<ProtectedRoute roles={['AUTHOR']} />}> ... </Route>
 export default function App() {
   return (
     <Routes>
@@ -22,16 +24,23 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="prijava" element={<LoginPage />} />
         <Route path="registracija" element={<RegisterPage />} />
-        <Route path="staze" element={<TrailListPage />} />
-        <Route path="staze/nova" element={<TrailFormPage />} />
-        <Route path="staze/:trailId" element={<TrailDetailsPage />} />
-        <Route path="staze/:trailId/izmena" element={<TrailFormPage />} />
-        <Route path="dnevnik" element={<MyHikesPage />} />
-        <Route path="omiljene" element={<FavoritesPage />} />
-        <Route path="profil" element={<ProfilePage />} />
-        <Route path="autori/:authorId" element={<AuthorPage />} />
-        <Route path="obavestenja" element={<NotificationsPage />} />
-        <Route path="admin" element={<AdminPage />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="staze" element={<TrailListPage />} />
+          <Route path="staze/nova" element={<TrailFormPage />} />
+          <Route path="staze/:trailId" element={<TrailDetailsPage />} />
+          <Route path="staze/:trailId/izmena" element={<TrailFormPage />} />
+          <Route path="dnevnik" element={<MyHikesPage />} />
+          <Route path="omiljene" element={<FavoritesPage />} />
+          <Route path="profil" element={<ProfilePage />} />
+          <Route path="autori/:authorId" element={<AuthorPage />} />
+          <Route path="obavestenja" element={<NotificationsPage />} />
+
+          <Route element={<ProtectedRoute roles={['ADMIN']} />}>
+            <Route path="admin" element={<AdminPage />} />
+          </Route>
+        </Route>
+
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

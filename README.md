@@ -167,6 +167,82 @@ Potrebni su test podaci (odeljak ispod) i pokrenut Engine.
    ```
 4. U prvom prozoru treba da se ispiše `storm:alert` za svaku stazu koju Ana prati. Zapisi se vide sa: `docker compose exec db psql -U drs -d drs26 -c "select user_id, trail_id, type from notifications;"`.
 
+## Nalozi, uloge i administracija
+
+### Uloge
+
+| Uloga | Ko je dobija | Šta može |
+|---|---|---|
+| Planinar (`HIKER`) | svaki nov nalog posle registracije | pregled staza, ocene, komentari, dnevnik prelazaka, zahtev za ulogu autora |
+| Autor (`AUTHOR`) | planinar kome admin odobri zahtev | sve što i planinar, plus dodavanje i izmena svojih staza |
+| Administrator (`ADMIN`) | pravi ga `seed.py` iz `ADMIN_EMAIL` i `ADMIN_PASSWORD` | upravljanje korisnicima i zahtevima, brojači |
+
+### Upotreba
+
+1. **Registracija** (`/registracija`): sva polja su obavezna, lozinka ima najmanje 8 znakova. Posle registracije korisnik je odmah prijavljen.
+2. **Prijava** (`/prijava`): posle 3 pogrešne lozinke zaredom nalog je zaključan 15 minuta. Token važi `JWT_ACCESS_TOKEN_HOURS` sati (podrazumevano 8). Bez prijave su dostupne samo početna, prijava i registracija.
+3. **Profil** (`/profil`): izmena ličnih podataka, promena lozinke (uz trenutnu lozinku) i slika profila (JPG ili PNG, do 5 MB).
+4. **Uloga autora**: planinar na profilu klikne **Postani autor**. Dok jedan zahtev čeka odluku, novi ne može da pošalje.
+5. **Admin panel** (`/admin`, link vidi samo admin): brojači, zahtevi koji stižu uživo (bez osvežavanja), odobravanje ili odbijanje sa razlogom i brisanje korisnika. Odluka stiže korisniku imejlom.
+6. **Odjava**: token odmah prestaje da važi i na serveru.
+
+### Rute
+
+| Ruta | Ko | Opis |
+|---|---|---|
+| `POST /api/auth/register` | svi | registracija, vraća `{token, user}` |
+| `POST /api/auth/login` | svi | prijava, vraća `{token, user}`; 401 sa `attemptsLeft`, 429 `account_locked` |
+| `POST /api/auth/logout` | prijavljen | token ide na crnu listu u Redis-u |
+| `GET`, `PUT /api/users/me` | prijavljen | pregled i izmena profila (`currentPassword` + `newPassword` za lozinku) |
+| `PUT /api/users/me/avatar` | prijavljen | slika profila (multipart polje `avatar`) |
+| `GET /api/images/<id>` | svi | slika (za `<img src>`) |
+| `POST /api/role-requests` | planinar | zahtev za ulogu autora |
+| `GET /api/role-requests/me` | prijavljen | poslednji zahtev korisnika |
+| `GET /api/admin/users`, `DELETE /api/admin/users/<id>` | admin | lista i brisanje korisnika (sa svim njihovim slikama) |
+| `GET /api/admin/stats` | admin | brojači |
+| `GET /api/admin/role-requests?status=PENDING` | admin | zahtevi (`PENDING`, `APPROVED`, `REJECTED`, `ALL`) |
+| `POST /api/admin/role-requests/<id>/approve`, `/reject` | admin | odluka; za odbijanje `{"reason": "..."}` |
+
+### Za članove tima
+
+- **Provera prijave i uloge u ruti** (`app/services/auth.py`):
+  ```python
+  from ..services.auth import current_user, role_required
+
+  @bp.post("/trails")
+  @role_required(Role.AUTHOR)      # samo autor; @role_required() = bilo koji prijavljeni
+  def create_trail():
+      author = current_user()      # uloga se čita iz baze pri svakom zahtevu
+  ```
+- **Zaštićena stranica na klijentu** (`App.tsx`): `<Route element={<ProtectedRoute roles={['AUTHOR']} />}>`.
+- **Događaji uživo na klijentu**: vezu otvara `SocketProvider` posle prijave i drži je dok je korisnik prijavljen. Stranica samo sluša svoj događaj, bez `connect`/`disconnect`:
+  ```ts
+  useSocketEvent<StormAlert>('storm:alert', (alert) => { ... })
+  ```
+- **Imejl**: `enqueue("send_email", {"to": ..., "subject": ..., "body": ...})`; šalje ga worker.
+- **Slike**: `read_image_upload(file)` iz `app/services/images.py` proverava JPG/PNG do 5 MB.
+
+### Imejl (Mailtrap)
+
+Bez podešavanja imejl se samo ispisuje u prozoru workera, pa sve radi i bez naloga.
+Za pravo slanje napravite besplatan nalog na mailtrap.io i iz **Email Testing → Inboxes → SMTP Settings** upišite u `.env`:
+
+```
+MAIL_SERVER=sandbox.smtp.mailtrap.io
+MAIL_PORT=587
+MAIL_USERNAME=...
+MAIL_PASSWORD=...
+```
+
+Worker mora da radi (`.\venv\Scripts\python -m worker`). Posle izmene `.env` restartujte ga.
+
+### Provera uživo
+
+1. Pokrenite Engine, worker i klijent.
+2. U jednom prozoru pregledača se prijavite kao admin i otvorite **Admin**.
+3. U privatnom prozoru registrujte nov nalog i na **Profilu** kliknite **Postani autor**.
+4. Zahtev se kod admina pojavljuje odmah. Posle odobravanja u prozoru workera (ili u Mailtrap-u) se vidi imejl, a korisnik posle osvežavanja profila ima ulogu autora.
+
 ## Zaustavljanje
 
 ```powershell
@@ -179,5 +255,6 @@ docker compose down -v      # briše i sve podatke
 - **`port is already allocated`**: port je zauzet (npr. lokalno instaliran PostgreSQL).
   U `.env` promenite `POSTGRES_PORT` na `5433` ili `REDIS_PORT` na `6380`.
 - **`error during connect` ili `failed to connect to the docker API`**: Docker Desktop nije pokrenut.
+- **Rad bez Docker-a**: baza i Redis mogu biti i na internetu (npr. Neon i Upstash). U `.env` dodajte `DATABASE_URL=postgresql+psycopg://...` i `REDIS_URL=rediss://...`; oni imaju prednost nad `POSTGRES_*` i `REDIS_*`.
 - **Promenjena lozinka baze ne važi**: lozinka se postavlja samo pri prvom pokretanju.
   Pokrenite `docker compose down -v`, pa ponovo `docker compose up -d` (briše podatke).

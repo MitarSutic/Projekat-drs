@@ -1,0 +1,109 @@
+/* Admin panel. */
+.admin h2 {
+  margin-top: 2rem;
+  font-size: 1.2rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+}
+
+.stats div {
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+  color: #5d6b63;
+  font-size: 0.9rem;
+}
+
+.stats strong {
+  display: block;
+  font-size: 1.6rem;
+  color: #1f2a24;
+}
+
+.requests {
+  padding: 0;
+  list-style: none;
+}
+
+.request {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+}
+
+.request .bad {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.reject-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 18rem;
+}
+
+.reject-form textarea {
+  font: inherit;
+  padding: 0.4rem;
+}
+
+.admin .actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.users {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+.users th,
+.users td {
+  padding: 0.5rem;
+  border-bottom: 1px solid #d8e0da;
+  text-align: left;
+}
+
+.notice {
+  padding: 0.5rem 0.75rem;
+  background: #e6f2ea;
+  border-left: 4px solid #1b7a3d;
+}
+
+.admin button.primary {
+  background: #1f4d36;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+}
+
+.admin button.danger {
+  background: #b3261e;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+}
+
+.admin button.link {
+  border: none;
+  background: none;
+  padding: 0 0.3rem;
+}
+
+.small {
+  font-size: 0.85rem;
+}

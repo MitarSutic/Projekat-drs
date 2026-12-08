@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { logout } from '../api/auth'
+import type { User } from '../types'
 import { AuthContext, type AuthState } from './context'
 import { SESSION_CHANGED, clearSession, loadSession, saveSession } from './storage'
+
+/** Odjava: Engine stavlja token na crnu listu, pa se sesija briše i na klijentu. */
+function signOut() {
+  void logout().then(clearSession)
+}
+
+function updateUser(user: User) {
+  const current = loadSession()
+  if (current) {
+    saveSession({ ...current, user })
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState(loadSession)
@@ -16,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthState>(
-    () => ({ user: session?.user ?? null, signIn: saveSession, signOut: clearSession }),
+    () => ({ user: session?.user ?? null, signIn: saveSession, signOut, updateUser }),
     [session],
   )
 

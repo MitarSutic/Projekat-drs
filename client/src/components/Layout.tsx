@@ -1,15 +1,16 @@
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/context'
+import type { Role } from '../types'
 
-// Za sada se prikazuju svi linkovi; kasnije ih filtrirati po ulozi.
-const LINKS = [
+// roles: link vide samo korisnici sa tim ulogama (bez roles vide ga svi)
+const LINKS: { to: string; label: string; roles?: Role[] }[] = [
   { to: '/', label: 'Početna' },
   { to: '/staze', label: 'Staze' },
   { to: '/dnevnik', label: 'Moj dnevnik' },
   { to: '/omiljene', label: 'Omiljene' },
   { to: '/obavestenja', label: 'Obaveštenja' },
   { to: '/profil', label: 'Profil' },
-  { to: '/admin', label: 'Admin' },
+  { to: '/admin', label: 'Admin', roles: ['ADMIN'] },
 ]
 
 export default function Layout() {
@@ -20,7 +21,7 @@ export default function Layout() {
       <header className="header">
         <span className="brand">Planinarske staze</span>
         <nav>
-          {LINKS.map((link) => (
+          {LINKS.filter((link) => !link.roles || (user !== null && link.roles.includes(user.role))).map((link) => (
             <NavLink key={link.to} to={link.to} end={link.to === '/'}>
               {link.label}
             </NavLink>
