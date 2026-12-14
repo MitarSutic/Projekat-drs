@@ -3,7 +3,7 @@
 Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
 
 ```
-.\venv\Scripts\python -m pytest            # svi testovi (95)
+.\venv\Scripts\python -m pytest            # svi testovi (126)
 .\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
 ```
 
@@ -24,7 +24,8 @@ lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
 | `tests/test_users.py` | Profil, slika profila, čitanje slika | 14 |
 | `tests/test_role_requests.py` | Zahtev za autora, odluka admina, imejl | 12 |
 | `tests/test_admin.py` | Admin: korisnici, brisanje, statistika | 8 |
-| | **Ukupno** | **95** |
+| `tests/test_trails.py` | Staze, keš popularnih staza i top autora, profil autora | 31 |
+| | **Ukupno** | **126** |
 
 Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
 
@@ -40,6 +41,7 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `FakeUsers` | `test_auth.py`, `test_users.py` | Tabelu korisnika (`find_user_by_email`, `save_user`, `load_user`). |
 | `World` | `test_role_requests.py` | Korisnike, zahteve, događaje ka adminima i red poslova (`enqueue`). |
 | `FakeSMTP` | `test_role_requests.py` | SMTP server; pamti poslate imejlove. |
+| `World` (staze) | `test_trails.py` | Staze u memoriji (`load_trail`, `save_new_trail`, `save_trail`, `delete_trail`, `replace_trail_image`, `search_trails`); pamti šta bi otišlo u bazu. |
 | `Recorder` | `test_storm.py` | Upis obaveštenja i slanje događaja; pamti šta je poslato. |
 
 ## test_health.py: stanje sistema
@@ -243,10 +245,37 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `test_stats` | Brojači | Vraća statistiku |
 | `test_role_requests_filter_by_status` | `?status=` | Podrazumevano `PENDING`, `all` vraća sve, nepoznat status 422 |
 
+## test_trails.py: staze, keš lista i profil autora
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_trail_routes_require_login` | Rute staza i autora bez tokena | 401 |
+| `test_list_passes_filters_and_returns_summaries` | `GET /api/trails` sa filterima | Filteri stižu do upita, `perPage` je ograničen na 50, lista ima kratak oblik staze |
+| `test_list_rejects_bad_query` | Nepoznato sortiranje, težina, tip ili strana | 422 |
+| `test_trail_details` | `GET /api/trails/<id>` | Deonice, koordinate, broj ocena i omiljenih, stanje korisnika (`me`) |
+| `test_unknown_trail_is_404` | Nepostojeća staza | 404, kod `trail_not_found` |
+| `test_only_author_creates_trail` | Planinar dodaje stazu | 403, ništa nije sačuvano |
+| `test_author_creates_trail` | Autor dodaje stazu | 201, razmaci obrisani, deonice numerisane od 1, oznake sačuvane |
+| `test_create_validates_fields` | Pogrešne koordinate, dužina, težina, deonice, naziv, grupa | 422 za to polje, ništa nije sačuvano |
+| `test_other_author_cannot_change_trail` | Drugi autor menja ili briše tuđu stazu | 403, staza nepromenjena |
+| `test_author_updates_own_trail_and_reports_moved_summit` | Izmena sa novim koordinatama | 200, podaci promenjeni, stare koordinate se prosleđuju radi brisanja keša prognoze |
+| `test_update_without_moving_summit` | Izmena bez promene koordinata | Keš prognoze se ne dira |
+| `test_author_deletes_own_trail` | Brisanje svoje staze | 204 |
+| `test_trail_image_upload` | `PUT /api/trails/<id>/image` | Tuđa staza 403, pogrešan fajl 415, ispravna slika 200 |
+| `test_list_is_computed_once_and_then_read_from_cache` | Keš liste | Drugi poziv čita iz Redis-a, TTL je postavljen |
+| `test_cache_expires_after_ttl` | Istek keša | Posle TTL-a lista se računa ponovo |
+| `test_invalidate_deletes_both_lists` | `invalidate_lists()` | Brišu se `cache:trails:popular` i `cache:authors:top` |
+| `test_without_redis_list_is_computed_from_database` | Redis ne radi | Lista se računa iz baze, bez greške |
+| `test_popular_route_uses_cache` | `GET /api/trails/popular` dva puta | Računa se samo jednom |
+| `test_top_authors` | `GET /api/authors/top` i `top_authors(5)` | Najviše 10 autora; prvih 5 za PDF |
+| `test_author_profile` | `GET /api/authors/<id>` | Statistika, najviši vrh, staze; bez imejla i adrese |
+| `test_unknown_author_is_404` | Nepostojeći autor | 404, kod `author_not_found` |
+
 ## Šta testovi ne pokrivaju
 
 - Upite prema pravoj bazi: `find_followed_trails` i `create_notifications` proveravaju se ručno, posle `seed_demo.py` (vidi README, „Provera upozorenja uživo“).
 - Upite prema pravoj bazi za korisnike i zahteve (`list_users`, `delete_user`, `user_image_ids`, `load_stats`...): proveravaju se ručno u admin panelu. Brisanje slika: posle brisanja korisnika `select count(*) from images;` treba da se smanji za broj njegovih slika (profil, staze, komentari, prelasci).
+- Upite prema pravoj bazi za staze (`services/trails.py`: pretraga, statistika, popularne staze, top autori, profil autora, brisanje slika i keša prognoze): provereni ručno sa PostgreSQL-om i Redis-om posle `seed_demo.py`.
 - Stvarno slanje imejla (ručno: Mailtrap) i događaj `role_request:new` uživo (ručno: admin panel otvoren u drugom pregledaču).
 - Stvaran poziv Open-Meteo-a i stvarnu Socket.IO vezu (ručno: `listen_alerts.py`).
 - Docker izgradnju i pokretanje svih servisa (ručno: `docker compose up -d --build`).

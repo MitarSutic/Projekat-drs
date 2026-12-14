@@ -77,6 +77,11 @@ tests/conftest.py u svim testovima zamenjuje Redis za prijavu lažnim, pa testov
     dobija sa `current_user()`; uloga se čita iz baze pri svakom zahtevu. Odgovor prijave i registracije
     je `{token, user}`.
 
+- **Keš lista** (`cache:trails:popular` 5 min, `cache:authors:top` 10 min): posle svake izmene koja
+  menja ocene, omiljene ili staze (nova/promenjena ocena, dodata/uklonjena omiljena, nova, izmenjena ili
+  obrisana staza) pozvati `invalidate_lists()` iz `app/services/trail_cache.py`, posle commit-a.
+  Top 5 autora za PDF: `top_authors(5)` iz `app/services/trails.py`.
+
 ## Šta ne raditi
 
 - Ne commit-ovati `.env`, `venv/`, `node_modules/`, `dist/`.
@@ -93,6 +98,6 @@ Dopunite tabelu (ime člana, cela, glavni fajlovi):
 | Član        | Celina                                       | Glavni fajlovi                                                                                      |
 | ----------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Mitar Sutic | Prijava, nalozi, uloge                       | `api/auth.py`, `api/users.py`, `api/role_requests.py`, `api/admin.py`                               |
-| (upisati)   | Staze i slike                                | `api/trails.py`, `api/images.py`                                                                    |
-| (upisati)   | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`, `api/authors.py`   |
+| Mihailo Vlačić | Staze, keš lista, profil autora           | `api/trails.py`, `api/authors.py`, `services/trails.py`, `services/trail_cache.py`, `schemas/trail.py`, `features/trails/`, `features/authors/` |
+| (upisati)   | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`                     |
 | (upisati)   | Prognoza, nevreme, Docker, test podaci       | `api/weather.py`, `services/weather*.py`, `services/storm.py`, `docker-compose.yml`, `seed_demo.py` |
