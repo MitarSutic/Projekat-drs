@@ -1,0 +1,308 @@
+/* Staze: lista, kartica, stranica staze, forma i prognoza. */
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.page-title h1 {
+  margin: 0 0 0.25rem;
+}
+
+.page-title p {
+  margin: 0.2rem 0;
+}
+
+.button-link,
+button.danger {
+  display: inline-block;
+  padding: 0.4rem 1rem;
+  border-radius: 4px;
+  border: none;
+  background: #1f4d36;
+  color: #fff;
+  text-decoration: none;
+}
+
+button.danger {
+  background: #b3261e;
+}
+
+.owner-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.trail-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.trail-filters input,
+.trail-filters select {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #b9c6bd;
+  border-radius: 4px;
+}
+
+.trail-filters input[type='search'] {
+  flex: 1 1 12rem;
+}
+
+.trails-layout {
+  display: grid;
+  grid-template-columns: 1fr 16rem;
+  gap: 1.5rem;
+}
+
+@media (max-width: 760px) {
+  .trails-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.trails-aside h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.4rem;
+}
+
+.trails-aside ol {
+  padding-left: 1.2rem;
+  margin: 0 0 1.25rem;
+}
+
+.trails-aside li {
+  margin-bottom: 0.3rem;
+}
+
+.trail-card {
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+}
+
+.trail-card img,
+.trail-card-noimage {
+  width: 7.5rem;
+  height: 5.5rem;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.trail-card-noimage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e3ece6;
+  font-size: 2rem;
+}
+
+.trail-card h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+}
+
+.trail-card p {
+  margin: 0.1rem 0;
+}
+
+.difficulty-easy {
+  color: #1b7a3d;
+}
+
+.difficulty-moderate {
+  color: #a06100;
+}
+
+.difficulty-demanding {
+  color: #b3261e;
+}
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.trail-image {
+  width: 100%;
+  max-height: 24rem;
+  object-fit: cover;
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.trail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.trail-facts div {
+  padding: 0.6rem 0.8rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 6px;
+}
+
+.trail-facts dt {
+  font-size: 0.85rem;
+  color: #5d6b63;
+}
+
+.trail-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.trail-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.trail-flags li {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #e3ece6;
+  font-size: 0.9rem;
+}
+
+.trail-section h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.4rem;
+}
+
+.pre-line {
+  white-space: pre-line;
+}
+
+.trail-steps li {
+  margin-bottom: 0.4rem;
+}
+
+.weather {
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+}
+
+.weather-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  align-items: baseline;
+}
+
+.weather-now strong {
+  font-size: 1.8rem;
+}
+
+.weather-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.weather-day {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+  background: #f6f8f6;
+  border-radius: 6px;
+}
+
+.weather-stale {
+  margin: 0 0 0.5rem;
+  color: #a06100;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.trail-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.trail-form h1 {
+  margin: 0;
+}
+
+.trail-form textarea {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #b9c6bd;
+  border-radius: 4px;
+  resize: vertical;
+}
+
+.trail-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 1px solid #d8e0da;
+  border-radius: 6px;
+}
+
+.trail-form fieldset > button {
+  align-self: flex-start;
+}
+
+.duration-inputs {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.duration-inputs input {
+  width: 4.5rem;
+}
+
+.step-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.step-row textarea {
+  flex: 1;
+}
+
+.step-buttons {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.step-buttons button {
+  padding: 0.2rem 0.5rem;
+}
+
+.form-image-preview {
+  max-width: 14rem;
+  border-radius: 6px;
+}
+
+.author-stats {
+  max-width: 40rem;
+}
