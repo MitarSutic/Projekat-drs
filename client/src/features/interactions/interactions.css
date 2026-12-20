@@ -1,0 +1,108 @@
+/* Praćenje staze i komentari. Polja forme koriste features/auth/auth.css. */
+.follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.follow-button {
+  background: #fff;
+  color: #1f4d36;
+  border: 1px solid #1f4d36;
+  border-radius: 4px;
+}
+
+.follow-stop {
+  border: none;
+  background: none;
+  padding: 0 0.3rem;
+  color: #5d6b63;
+  text-decoration: underline;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  margin: 0.75rem 0 1rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+}
+
+.comment-form textarea {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #b9c6bd;
+  border-radius: 4px;
+  resize: vertical;
+}
+
+.comment-form .field.has-error textarea {
+  border-color: #b3261e;
+}
+
+.comment-form button[type='submit'] {
+  align-self: flex-start;
+}
+
+.comment-list {
+  padding: 0;
+  list-style: none;
+}
+
+.comment {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.6rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+}
+
+.comment-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.comment-avatar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1f4d36;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.comment-body {
+  min-width: 0;
+}
+
+.comment-body p {
+  margin: 0.1rem 0;
+}
+
+.comment-body h3 {
+  margin: 0.2rem 0;
+  font-size: 1rem;
+}
+
+.comment-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.comment-image {
+  max-width: 14rem;
+  max-height: 10rem;
+  margin-top: 0.4rem;
+  border-radius: 4px;
+  border: 1px solid #d8e0da;
+}

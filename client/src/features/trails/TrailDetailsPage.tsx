@@ -16,6 +16,9 @@ import {
 } from '../../api/trails'
 import { imageUrl } from '../../api/users'
 import { useAuth } from '../../auth/context'
+import TrailHikes from '../hikes/TrailHikes'
+import FollowButton from '../interactions/FollowButton'
+import TrailComments from '../interactions/TrailComments'
 import WeatherPanel from './WeatherPanel'
 import './trails.css'
 
@@ -83,6 +86,7 @@ export default function TrailDetailsPage() {
           <p>
             {formatRating(trail.ratingAvg, trail.ratingCount)} · ♥ {trail.favoriteCount} u omiljenim
           </p>
+          <FollowButton trailId={trail.id} initialFollowing={trail.me.following} />
         </div>
         {isOwner && (
           <div className="owner-actions">
@@ -169,10 +173,10 @@ export default function TrailDetailsPage() {
 
       <WeatherPanel trailId={trail.id} />
 
-      {/*
-        Ocene, omiljene, praćenje, komentari, prelasci i rekord (api/interactions.py, api/hikes.py)
-        dolaze ovde. Trenutno stanje korisnika je već u trail.me (rating, favorite, following).
-      */}
+      <TrailHikes trailId={trail.id} />
+      <TrailComments trailId={trail.id} />
+
+      {/* Ocene i omiljene još nisu urađene; stanje korisnika je već u trail.me (rating, favorite). */}
     </article>
   )
 }

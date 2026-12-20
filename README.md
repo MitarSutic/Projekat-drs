@@ -243,6 +243,24 @@ Worker mora da radi (`.\venv\Scripts\python -m worker`). Posle izmene `.env` res
 3. U privatnom prozoru registrujte nov nalog i na **Profilu** kliknite **Postani autor**.
 4. Zahtev se kod admina pojavljuje odmah. Posle odobravanja u prozoru workera (ili u Mailtrap-u) se vidi imejl, a korisnik posle osvežavanja profila ima ulogu autora.
 
+## Dnevnik prelazaka, praćenje i komentari
+
+- **Prelazak** beleži svaki prijavljeni korisnik: datum, trajanje (u minutima), pređena distanca, vremenski uslovi i opciona slika. Menja ga i briše samo onaj ko ga je zabeležio.
+- **Rekord staze** je najbrži prelazak među onima sa bar 95% dužine staze, da kraći pređeni put ne bi postao „najbrži“.
+- **Praćenje**: pratilac dobija upozorenja o nevremenu za stazu.
+- **Komentar** (naslov, tekst, opciona slika): autor staze dobija imejl preko worker-a, osim kada komentariše svoju stazu.
+
+| Ruta | Ko | Opis |
+|---|---|---|
+| `GET /api/trails/<id>/hikes` | prijavljen | prelasci staze, `record` i `recordMinDistanceKm` |
+| `POST /api/trails/<id>/hikes` | prijavljen | nov prelazak (`hikedOn`, `durationMinutes`, `distanceKm`, `weather`) |
+| `GET /api/me/hikes` | prijavljen | moji prelasci |
+| `PUT`, `DELETE /api/hikes/<id>` | vlasnik | izmena i brisanje (sa slikom) |
+| `PUT /api/hikes/<id>/image` | vlasnik | slika prelaska (multipart polje `image`) |
+| `POST`, `DELETE /api/trails/<id>/follow` | prijavljen | prati / prestani da pratiš; vraća `{following}` |
+| `GET`, `POST /api/trails/<id>/comments` | prijavljen | komentari (najnoviji prvi) i nov komentar (`title`, `text`) |
+| `PUT /api/comments/<id>/image` | autor komentara | slika komentara (multipart polje `image`) |
+
 ## Zaustavljanje
 
 ```powershell

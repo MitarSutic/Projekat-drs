@@ -99,5 +99,5 @@ Dopunite tabelu (ime člana, cela, glavni fajlovi):
 | ----------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Mitar Sutic | Prijava, nalozi, uloge                       | `api/auth.py`, `api/users.py`, `api/role_requests.py`, `api/admin.py`                               |
 | Mihailo Vlačić | Staze, keš lista, profil autora           | `api/trails.py`, `api/authors.py`, `services/trails.py`, `services/trail_cache.py`, `schemas/trail.py`, `features/trails/`, `features/authors/` |
-| (upisati)   | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`                     |
+| Luka Milivojevic | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`, `schemas/hike.py`, `schemas/comment.py`, `features/hikes/`, `features/interactions/` |
 | (upisati)   | Prognoza, nevreme, Docker, test podaci       | `api/weather.py`, `services/weather*.py`, `services/storm.py`, `docker-compose.yml`, `seed_demo.py` |
