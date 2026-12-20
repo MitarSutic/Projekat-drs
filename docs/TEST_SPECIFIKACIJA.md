@@ -3,7 +3,7 @@
 Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
 
 ```
-.\venv\Scripts\python -m pytest            # svi testovi (126)
+.\venv\Scripts\python -m pytest            # svi testovi (160)
 .\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
 ```
 
@@ -25,7 +25,9 @@ lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
 | `tests/test_role_requests.py` | Zahtev za autora, odluka admina, imejl | 12 |
 | `tests/test_admin.py` | Admin: korisnici, brisanje, statistika | 8 |
 | `tests/test_trails.py` | Staze, keš popularnih staza i top autora, profil autora | 31 |
-| | **Ukupno** | **126** |
+| `tests/test_hikes.py` | Dnevnik prelazaka i rekord staze | 19 |
+| `tests/test_interactions.py` | Praćenje staze, komentari i imejl autoru | 15 |
+| | **Ukupno** | **160** |
 
 Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
 
@@ -42,6 +44,8 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `World` | `test_role_requests.py` | Korisnike, zahteve, događaje ka adminima i red poslova (`enqueue`). |
 | `FakeSMTP` | `test_role_requests.py` | SMTP server; pamti poslate imejlove. |
 | `World` (staze) | `test_trails.py` | Staze u memoriji (`load_trail`, `save_new_trail`, `save_trail`, `delete_trail`, `replace_trail_image`, `search_trails`); pamti šta bi otišlo u bazu. |
+| `World` (prelasci) | `test_hikes.py` | Korisnike, staze i prelaske u memoriji; pamti obrisane zapise i slike. |
+| `World` (interakcije) | `test_interactions.py` | Praćenja, komentare i red poslova (`enqueue`). |
 | `Recorder` | `test_storm.py` | Upis obaveštenja i slanje događaja; pamti šta je poslato. |
 
 ## test_health.py: stanje sistema
@@ -271,11 +275,48 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `test_author_profile` | `GET /api/authors/<id>` | Statistika, najviši vrh, staze; bez imejla i adrese |
 | `test_unknown_author_is_404` | Nepostojeći autor | 404, kod `author_not_found` |
 
+## test_hikes.py: dnevnik prelazaka i rekord
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_hike_routes_require_login` | Sve rute prelazaka bez tokena | 401 |
+| `test_create_hike` | Beleženje prelaska | 201, zapis pripada prijavljenom korisniku, u odgovoru nema imejla |
+| `test_create_hike_validates_fields` (6 slučajeva) | Budući ili prazan datum, trajanje 0 ili sa decimalama, negativna distanca, nepoznato vreme | 422 za to polje, ništa nije sačuvano |
+| `test_create_hike_on_unknown_trail_is_404` | Prelazak na nepostojećoj stazi | 404, kod `trail_not_found` |
+| `test_trail_hikes_and_record` | `GET /api/trails/<id>/hikes` | Svi prelasci su u listi; rekord je najbrži sa bar 95% dužine staze, brži ali kraći ne ulazi |
+| `test_record_is_null_without_long_enough_hike` | Samo prekratki prelasci | `record: null` |
+| `test_pick_record_prefers_earlier_hike_on_equal_time` | Dva jednaka trajanja | Rekord pripada ranijem prelasku |
+| `test_trail_hikes_unknown_trail_is_404` | Lista za nepostojeću stazu | 404 |
+| `test_my_hikes_returns_only_mine` | `GET /api/me/hikes` | Samo zapisi prijavljenog korisnika |
+| `test_owner_updates_hike` | Vlasnik menja zapis | 200, podaci promenjeni |
+| `test_other_user_cannot_change_or_delete_hike` | Tuđi zapis | 403, kod `not_hike_owner`, zapis nepromenjen |
+| `test_unknown_hike_is_404` | Izmena i brisanje nepostojećeg zapisa | 404 |
+| `test_owner_deletes_hike` | Vlasnik briše zapis | 204 |
+| `test_hike_image_upload` | `PUT /api/hikes/<id>/image` | Tuđi zapis 403, pogrešan fajl 415, ispravna slika 200 |
+
+## test_interactions.py: praćenje i komentari
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_interaction_routes_require_login` | Rute praćenja i komentara bez tokena | 401 |
+| `test_follow_and_unfollow` | Prati dva puta, pa prestani dva puta | Jedan zapis, zatim nijedan; ponavljanje nije greška |
+| `test_follow_unknown_trail_is_404` | Praćenje nepostojeće staze | 404, kod `trail_not_found` |
+| `test_list_comments_newest_first` | Lista komentara | Najnoviji prvi, bez imejla korisnika |
+| `test_create_comment` | Nov komentar | 201, razmaci obrisani |
+| `test_create_comment_validates_fields` (4 slučaja) | Prazan ili predugačak naslov i tekst | 422 za to polje, komentar i imejl ne nastaju |
+| `test_comment_on_unknown_trail_is_404` | Komentar na nepostojećoj stazi | 404 |
+| `test_comment_emails_trail_author` | Imejl autoru staze | Posao `send_email` sa imenom komentatora, nazivom staze, naslovom i tekstom |
+| `test_author_commenting_own_trail_gets_no_email` | Autor komentariše svoju stazu | 201, bez imejla |
+| `test_comment_is_saved_even_if_queue_fails` | Red poslova ne radi | 201, komentar je sačuvan |
+| `test_comment_image_only_owner` | `PUT /api/comments/<id>/image` | Tuđi komentar 403, pogrešan fajl 415, ispravna slika 200 |
+| `test_unknown_comment_image_is_404` | Slika za nepostojeći komentar | 404, kod `comment_not_found` |
+
 ## Šta testovi ne pokrivaju
 
 - Upite prema pravoj bazi: `find_followed_trails` i `create_notifications` proveravaju se ručno, posle `seed_demo.py` (vidi README, „Provera upozorenja uživo“).
 - Upite prema pravoj bazi za korisnike i zahteve (`list_users`, `delete_user`, `user_image_ids`, `load_stats`...): proveravaju se ručno u admin panelu. Brisanje slika: posle brisanja korisnika `select count(*) from images;` treba da se smanji za broj njegovih slika (profil, staze, komentari, prelasci).
 - Upite prema pravoj bazi za staze (`services/trails.py`: pretraga, statistika, popularne staze, top autori, profil autora, brisanje slika i keša prognoze): provereni ručno sa PostgreSQL-om i Redis-om posle `seed_demo.py`.
+- Upite prema pravoj bazi za prelaske, praćenje i komentare (`api/hikes.py`, `api/interactions.py`, sa brisanjem slika): provereni ručno sa PostgreSQL-om i Redis-om posle `seed_demo.py`.
 - Stvarno slanje imejla (ručno: Mailtrap) i događaj `role_request:new` uživo (ručno: admin panel otvoren u drugom pregledaču).
 - Stvaran poziv Open-Meteo-a i stvarnu Socket.IO vezu (ručno: `listen_alerts.py`).
 - Docker izgradnju i pokretanje svih servisa (ručno: `docker compose up -d --build`).

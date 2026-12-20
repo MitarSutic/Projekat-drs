@@ -44,7 +44,7 @@ export default function TrailHikes({ trailId }: { trailId: number }) {
   const record = data?.record ?? null
 
   return (
-    <section className="trail-hikes">
+    <section className="trail-section trail-hikes">
       <div className="hikes-header">
         <h2>Prelasci</h2>
         {!adding && (
@@ -85,36 +85,38 @@ export default function TrailHikes({ trailId }: { trailId: number }) {
           {data.hikes.length === 0 ? (
             <p className="muted">Niko još nije zabeležio prelazak ove staze.</p>
           ) : (
-            <table className="hikes-table">
-              <thead>
-                <tr>
-                  <th>Datum</th>
-                  <th>Planinar</th>
-                  <th>Trajanje</th>
-                  <th>Distanca</th>
-                  <th>Vreme</th>
-                  <th>Slika</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.hikes.map((hike) => (
-                  <tr key={hike.id} className={hike.id === record?.id ? 'is-record' : undefined}>
-                    <td>{formatDate(hike.hikedOn)}</td>
-                    <td>{personName(hike)}</td>
-                    <td>{formatHikeDuration(hike.durationMinutes)}</td>
-                    <td>{hike.distanceKm} km</td>
-                    <td>{WEATHER_LABELS[hike.weather]}</td>
-                    <td>
-                      {hike.imageId && (
-                        <a href={imageUrl(hike.imageId)} target="_blank" rel="noreferrer">
-                          <img className="hike-thumb" src={imageUrl(hike.imageId)} alt="Slika sa staze" />
-                        </a>
-                      )}
-                    </td>
+            <div className="hikes-table-wrap">
+              <table className="hikes-table">
+                <thead>
+                  <tr>
+                    <th>Datum</th>
+                    <th>Planinar</th>
+                    <th>Trajanje</th>
+                    <th>Distanca</th>
+                    <th>Vreme</th>
+                    <th>Slika</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.hikes.map((hike) => (
+                    <tr key={hike.id} className={hike.id === record?.id ? 'is-record' : undefined}>
+                      <td>{formatDate(hike.hikedOn)}</td>
+                      <td>{personName(hike)}</td>
+                      <td>{formatHikeDuration(hike.durationMinutes)}</td>
+                      <td>{hike.distanceKm} km</td>
+                      <td>{WEATHER_LABELS[hike.weather]}</td>
+                      <td>
+                        {hike.imageId && (
+                          <a href={imageUrl(hike.imageId)} target="_blank" rel="noreferrer">
+                            <img className="hike-thumb" src={imageUrl(hike.imageId)} alt="Slika sa staze" />
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

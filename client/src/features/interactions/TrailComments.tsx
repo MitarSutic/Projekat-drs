@@ -118,7 +118,7 @@ export default function TrailComments({ trailId }: { trailId: number }) {
   }
 
   return (
-    <section className="trail-comments">
+    <section className="trail-section trail-comments">
       <h2>Komentari</h2>
 
       <form

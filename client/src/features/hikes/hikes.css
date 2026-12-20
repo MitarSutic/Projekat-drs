@@ -36,6 +36,11 @@
   margin: 0.2rem 0;
 }
 
+/* na uskom ekranu se pomera samo tabela, a ne cela stranica */
+.hikes-table-wrap {
+  overflow-x: auto;
+}
+
 .hikes-table {
   width: 100%;
   border-collapse: collapse;
