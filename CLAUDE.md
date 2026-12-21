@@ -56,14 +56,19 @@ tests/conftest.py u svim testovima zamenjuje Redis za prijavu lažnim, pa testov
   `cb:failures`, `cb:open`, `cb:tripped`, `cb:probe`, `alert:{trail_id}:{type}`, `queue:jobs`.
 - **Socket.IO**: klijent šalje JWT u `auth.token`; server ga stavlja u sobu `user:<id>`
   (`app/sockets/__init__.py`). Događaji: `storm:alert` (pratiocima staze),
-  `role_request:new` (svakom adminu, nov zahtev za ulogu autora).
+  `role_request:new` (svakom adminu, nov zahtev za ulogu autora), `hike:new` (pratiocima staze, osim
+  onome ko je zabeležio prelazak), `report:ready` (adminu koji je tražio PDF izveštaj).
   Na klijentu vezu otvara i zatvara samo `SocketProvider` (posle prijave, sa tokenom; pri odjavi je
   prekida). Stranice ne zovu `connect`/`disconnect`, nego slušaju događaj sa `useSocketEvent(ime, fn)`.
+  `hike:new` i `storm:alert` sluša samo `NotificationsProvider`; listu i broj nepročitanih stranice
+  čitaju sa `useNotifications()`.
 - **Dugotrajni ili spoljni poslovi** (izveštaji, PDF, slanje) idu u worker preko
   `app.services.queue.enqueue(tip, payload)` i nova funkcija se upisuje u `worker/jobs/__init__.py`
   (`HANDLERS`). Ruta ne čeka završetak posla.
   **Imejl**: `enqueue("send_email", {"to", "subject", "body"})`. Podešavanja su `MAIL_*` u `.env`;
   bez `MAIL_SERVER` imejl se samo ispisuje u log worker-a.
+  **PDF izveštaj**: posao `generate_report` (`{"reportId"}`) pravi PDF u `services/reports.py` i upisuje ga
+  u tabelu `reports`; font za č, ć, đ je u `app/assets/fonts/`.
 - **Slike**: proverava ih `read_image_upload(file)` iz `app/services/images.py` (samo JPG/PNG do 5 MB,
   tip po sadržaju fajla). Čitanje: `GET /api/images/<id>`, javno.
 - **Spoljni servisi** (Open-Meteo): uvek sa timeout-om, preko circuit breaker-a (`services/circuit_breaker.py`),
@@ -99,5 +104,5 @@ Dopunite tabelu (ime člana, cela, glavni fajlovi):
 | ----------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Mitar Sutic | Prijava, nalozi, uloge                       | `api/auth.py`, `api/users.py`, `api/role_requests.py`, `api/admin.py`                               |
 | Mihailo Vlačić | Staze, keš lista, profil autora           | `api/trails.py`, `api/authors.py`, `services/trails.py`, `services/trail_cache.py`, `schemas/trail.py`, `features/trails/`, `features/authors/` |
-| Luka Milivojevic | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`, `schemas/hike.py`, `schemas/comment.py`, `features/hikes/`, `features/interactions/` |
+| Luka Milivojevic | Interakcije, prelazi, obaveštenja, izveštaji | `api/interactions.py`, `api/hikes.py`, `api/notifications.py`, `api/reports.py`, `services/notifications.py`, `services/reports.py`, `worker/jobs/generate_report.py`, `schemas/hike.py`, `schemas/comment.py`, `schemas/rating.py`, `features/hikes/`, `features/interactions/`, `features/notifications/`, `features/reports/` |
 | (upisati)   | Prognoza, nevreme, Docker, test podaci       | `api/weather.py`, `services/weather*.py`, `services/storm.py`, `docker-compose.yml`, `seed_demo.py` |

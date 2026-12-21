@@ -3,7 +3,7 @@
 Automatski testovi Engine-a. Svi se pokreću jednom komandom iz foldera `engine`:
 
 ```
-.\venv\Scripts\python -m pytest            # svi testovi (160)
+.\venv\Scripts\python -m pytest            # svi testovi (193)
 .\venv\Scripts\python -m pytest tests/test_storm.py -v   # jedan fajl, sa imenima
 ```
 
@@ -25,9 +25,11 @@ lažnim (test dvojnicima), pa rade bez interneta i bez Dockera.
 | `tests/test_role_requests.py` | Zahtev za autora, odluka admina, imejl | 12 |
 | `tests/test_admin.py` | Admin: korisnici, brisanje, statistika | 8 |
 | `tests/test_trails.py` | Staze, keš popularnih staza i top autora, profil autora | 31 |
-| `tests/test_hikes.py` | Dnevnik prelazaka i rekord staze | 19 |
-| `tests/test_interactions.py` | Praćenje staze, komentari i imejl autoru | 15 |
-| | **Ukupno** | **160** |
+| `tests/test_hikes.py` | Dnevnik prelazaka i rekord staze | 20 |
+| `tests/test_interactions.py` | Ocene, omiljene, praćenje staze, komentari i imejl autoru | 26 |
+| `tests/test_notifications.py` | Lista obaveštenja, čitanje, obaveštavanje pratilaca | 7 |
+| `tests/test_reports.py` | PDF izveštaj: rute, posao u worker-u, PDF | 14 |
+| | **Ukupno** | **193** |
 
 Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut Docker).
 
@@ -44,8 +46,10 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `World` | `test_role_requests.py` | Korisnike, zahteve, događaje ka adminima i red poslova (`enqueue`). |
 | `FakeSMTP` | `test_role_requests.py` | SMTP server; pamti poslate imejlove. |
 | `World` (staze) | `test_trails.py` | Staze u memoriji (`load_trail`, `save_new_trail`, `save_trail`, `delete_trail`, `replace_trail_image`, `search_trails`); pamti šta bi otišlo u bazu. |
-| `World` (prelasci) | `test_hikes.py` | Korisnike, staze i prelaske u memoriji; pamti obrisane zapise i slike. |
-| `World` (interakcije) | `test_interactions.py` | Praćenja, komentare i red poslova (`enqueue`). |
+| `World` (prelasci) | `test_hikes.py` | Korisnike, staze i prelaske u memoriji; pamti obrisane zapise, slike i prelaske o kojima su obavešteni pratioci. |
+| `World` (interakcije) | `test_interactions.py` | Ocene, omiljene, praćenja, komentare, red poslova (`enqueue`) i brisanje keširanih lista. |
+| `World` (obaveštenja) | `test_notifications.py` | Pratioce, obaveštenja i slanje događaja (`socketio.emit`). |
+| `World` (izveštaji) | `test_reports.py` | Izveštaje, red poslova, podatke za PDF i slanje događaja. |
 | `Recorder` | `test_storm.py` | Upis obaveštenja i slanje događaja; pamti šta je poslato. |
 
 ## test_health.py: stanje sistema
@@ -280,7 +284,8 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | Test | Proverava | Očekivano |
 |---|---|---|
 | `test_hike_routes_require_login` | Sve rute prelazaka bez tokena | 401 |
-| `test_create_hike` | Beleženje prelaska | 201, zapis pripada prijavljenom korisniku, u odgovoru nema imejla |
+| `test_create_hike` | Beleženje prelaska | 201, zapis pripada prijavljenom korisniku, u odgovoru nema imejla, pratioci se obaveštavaju |
+| `test_hike_is_saved_even_if_notifying_fails` | Obaveštavanje pratilaca ne uspe | 201, prelazak je sačuvan |
 | `test_create_hike_validates_fields` (6 slučajeva) | Budući ili prazan datum, trajanje 0 ili sa decimalama, negativna distanca, nepoznato vreme | 422 za to polje, ništa nije sačuvano |
 | `test_create_hike_on_unknown_trail_is_404` | Prelazak na nepostojećoj stazi | 404, kod `trail_not_found` |
 | `test_trail_hikes_and_record` | `GET /api/trails/<id>/hikes` | Svi prelasci su u listi; rekord je najbrži sa bar 95% dužine staze, brži ali kraći ne ulazi |
@@ -288,17 +293,24 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `test_pick_record_prefers_earlier_hike_on_equal_time` | Dva jednaka trajanja | Rekord pripada ranijem prelasku |
 | `test_trail_hikes_unknown_trail_is_404` | Lista za nepostojeću stazu | 404 |
 | `test_my_hikes_returns_only_mine` | `GET /api/me/hikes` | Samo zapisi prijavljenog korisnika |
-| `test_owner_updates_hike` | Vlasnik menja zapis | 200, podaci promenjeni |
+| `test_owner_updates_hike` | Vlasnik menja zapis | 200, podaci promenjeni, pratioci se ne obaveštavaju |
 | `test_other_user_cannot_change_or_delete_hike` | Tuđi zapis | 403, kod `not_hike_owner`, zapis nepromenjen |
 | `test_unknown_hike_is_404` | Izmena i brisanje nepostojećeg zapisa | 404 |
 | `test_owner_deletes_hike` | Vlasnik briše zapis | 204 |
 | `test_hike_image_upload` | `PUT /api/hikes/<id>/image` | Tuđi zapis 403, pogrešan fajl 415, ispravna slika 200 |
 
-## test_interactions.py: praćenje i komentari
+## test_interactions.py: ocene, omiljene, praćenje i komentari
 
 | Test | Proverava | Očekivano |
 |---|---|---|
-| `test_interaction_routes_require_login` | Rute praćenja i komentara bez tokena | 401 |
+| `test_interaction_routes_require_login` | Sve rute interakcija bez tokena | 401 |
+| `test_rate_trail_and_change_rating` | Dve ocene, pa izmena jedne | Nov prosek, i dalje dve ocene; keširane liste se brišu posle svake |
+| `test_author_cannot_rate_own_trail` | Autor ocenjuje svoju stazu | 403, kod `own_trail`, ništa nije sačuvano |
+| `test_rating_must_be_whole_number_from_1_to_5` (5 slučajeva) | 0, 6, 4.5, tekst i prazna vrednost | 422 za `value` |
+| `test_rate_unknown_trail_is_404` | Ocena nepostojeće staze | 404, kod `trail_not_found` |
+| `test_add_and_remove_favorite` | Dodavanje dva puta, pa uklanjanje dva puta | Jedan zapis, zatim nijedan; tačan `favoriteCount`, keširane liste se brišu |
+| `test_favorite_unknown_trail_is_404` | Omiljena nepostojeća staza | 404 |
+| `test_my_favorites_returns_only_mine` | `GET /api/me/favorites` | Samo moje, poslednje dodata prva, sa prosekom ocena |
 | `test_follow_and_unfollow` | Prati dva puta, pa prestani dva puta | Jedan zapis, zatim nijedan; ponavljanje nije greška |
 | `test_follow_unknown_trail_is_404` | Praćenje nepostojeće staze | 404, kod `trail_not_found` |
 | `test_list_comments_newest_first` | Lista komentara | Najnoviji prvi, bez imejla korisnika |
@@ -311,12 +323,43 @@ Dodatno, `smoke_test.py` je ručna provera sa pravom bazom i Redis-om (pokrenut 
 | `test_comment_image_only_owner` | `PUT /api/comments/<id>/image` | Tuđi komentar 403, pogrešan fajl 415, ispravna slika 200 |
 | `test_unknown_comment_image_is_404` | Slika za nepostojeći komentar | 404, kod `comment_not_found` |
 
+## test_notifications.py: obaveštenja
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_notification_routes_require_login` | Rute bez tokena | 401 |
+| `test_list_returns_only_mine_with_unread_count` | `GET /api/notifications` | Samo moja, najnovija prva, tačan `unreadCount` |
+| `test_mark_as_read` | `PATCH .../read` dva puta | 200 oba puta, obaveštenje pročitano, broj nepročitanih manji |
+| `test_other_users_notification_is_404` | Tuđe i nepostojeće obaveštenje | 404, kod `notification_not_found`, tuđe ostaje nepročitano |
+| `test_new_hike_notifies_followers_but_not_the_hiker` | Nov prelazak na praćenoj stazi | Zapis i događaj `hike:new` svakom pratiocu, osim onome ko je zabeležio prelazak |
+| `test_new_hike_without_followers_sends_nothing` | Jedini pratilac je zabeležio prelazak | Ništa se ne upisuje i ne šalje |
+| `test_emit_failure_does_not_stop_other_followers` | Greška slanja jednom korisniku | Ostali dobijaju događaj, sva obaveštenja su upisana |
+
+## test_reports.py: PDF izveštaj
+
+| Test | Proverava | Očekivano |
+|---|---|---|
+| `test_report_routes_are_only_for_admin` | Bez tokena i kao autor | 401 i 403, posao ne nastaje |
+| `test_request_only_queues_the_job` | `POST /api/admin/reports` | 202, stanje `PENDING`, posao `generate_report` u redu |
+| `test_request_fails_when_queue_is_down` | Red poslova ne radi | 503, kod `service_unavailable`, izveštaj je `FAILED` |
+| `test_report_status_and_unknown_report` | Stanje izveštaja i nepostojeći izveštaj | 200 sa stanjem; 404, kod `report_not_found` |
+| `test_file_of_unfinished_report_is_409` (2 slučaja) | Preuzimanje za `PENDING` i `FAILED` | 409, kod `report_not_ready` |
+| `test_download_ready_report` | Preuzimanje gotovog izveštaja | PDF kao prilog `izvestaj-<id>.pdf` |
+| `test_job_creates_pdf_and_notifies_admin` | Posao u worker-u | Stanje `READY`, PDF u bazi, događaj `report:ready` adminu koji ga je tražio |
+| `test_failed_job_marks_report_as_failed` | Greška pri čitanju podataka | Stanje `FAILED`, admin dobija događaj |
+| `test_job_for_deleted_report_does_nothing` | Izveštaj je u međuvremenu obrisan | Posao se završava bez greške |
+| `test_report_stays_ready_if_event_fails` | Slanje događaja ne uspe | Izveštaj ostaje `READY` |
+| `test_pdf_without_any_data` | Nema ocena ni prelazaka | PDF se ipak pravi |
+| `test_pdf_accepts_special_characters_in_names` | `<`, `>` i `&` u imenu i masivu | PDF se pravi bez greške |
+| `test_font_has_all_serbian_letters` | Font uz projekat | Ima č, ć, đ, š, ž, i velika slova |
+
 ## Šta testovi ne pokrivaju
 
 - Upite prema pravoj bazi: `find_followed_trails` i `create_notifications` proveravaju se ručno, posle `seed_demo.py` (vidi README, „Provera upozorenja uživo“).
 - Upite prema pravoj bazi za korisnike i zahteve (`list_users`, `delete_user`, `user_image_ids`, `load_stats`...): proveravaju se ručno u admin panelu. Brisanje slika: posle brisanja korisnika `select count(*) from images;` treba da se smanji za broj njegovih slika (profil, staze, komentari, prelasci).
 - Upite prema pravoj bazi za staze (`services/trails.py`: pretraga, statistika, popularne staze, top autori, profil autora, brisanje slika i keša prognoze): provereni ručno sa PostgreSQL-om i Redis-om posle `seed_demo.py`.
 - Upite prema pravoj bazi za prelaske, praćenje i komentare (`api/hikes.py`, `api/interactions.py`, sa brisanjem slika): provereni ručno sa PostgreSQL-om i Redis-om posle `seed_demo.py`.
+- Upite prema pravoj bazi za ocene, omiljene, obaveštenja i izveštaj (`favorite_trails`, `save_notifications`, `most_visited_massif`...), istovremene ocene istog korisnika i događaje `hike:new`, `storm:alert` i `report:ready` u pregledaču: provereni ručno posle `seed_demo.py`.
 - Stvarno slanje imejla (ručno: Mailtrap) i događaj `role_request:new` uživo (ručno: admin panel otvoren u drugom pregledaču).
 - Stvaran poziv Open-Meteo-a i stvarnu Socket.IO vezu (ručno: `listen_alerts.py`).
 - Docker izgradnju i pokretanje svih servisa (ručno: `docker compose up -d --build`).

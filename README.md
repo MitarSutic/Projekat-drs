@@ -165,7 +165,7 @@ Potrebni su test podaci (odeljak ispod) i pokrenut Engine.
    docker compose exec redis sh -c 'redis-cli -a "$REDIS_PASSWORD" --scan --pattern "alert:*" | xargs -r redis-cli -a "$REDIS_PASSWORD" del'
    docker compose restart worker
    ```
-4. U prvom prozoru treba da se ispiše `storm:alert` za svaku stazu koju Ana prati. Zapisi se vide sa: `docker compose exec db psql -U drs -d drs26 -c "select user_id, trail_id, type from notifications;"`.
+4. U prvom prozoru treba da se ispiše `storm:alert` za svaku stazu koju Ana prati, a ako je Ana prijavljena u pregledaču, tamo iskaču poruke. Zapisi se vide sa: `docker compose exec db psql -U drs -d drs26 -c "select user_id, trail_id, type from notifications;"`.
 
 ## Nalozi, uloge i administracija
 
@@ -243,11 +243,13 @@ Worker mora da radi (`.\venv\Scripts\python -m worker`). Posle izmene `.env` res
 3. U privatnom prozoru registrujte nov nalog i na **Profilu** kliknite **Postani autor**.
 4. Zahtev se kod admina pojavljuje odmah. Posle odobravanja u prozoru workera (ili u Mailtrap-u) se vidi imejl, a korisnik posle osvežavanja profila ima ulogu autora.
 
-## Dnevnik prelazaka, praćenje i komentari
+## Dnevnik prelazaka, ocene, omiljene, praćenje i komentari
 
 - **Prelazak** beleži svaki prijavljeni korisnik: datum, trajanje (u minutima), pređena distanca, vremenski uslovi i opciona slika. Menja ga i briše samo onaj ko ga je zabeležio.
 - **Rekord staze** je najbrži prelazak među onima sa bar 95% dužine staze, da kraći pređeni put ne bi postao „najbrži“.
-- **Praćenje**: pratilac dobija upozorenja o nevremenu za stazu.
+- **Ocena** (1–5): jedna po korisniku, može da se promeni; autor ne može da oceni svoju stazu.
+- **Omiljene**: lista je na stranici **Omiljene**. Posle svake ocene ili izmene omiljenih brišu se keširane liste popularnih staza i top autora.
+- **Praćenje**: pratilac dobija obaveštenja o novim prelascima i upozorenja o nevremenu za stazu.
 - **Komentar** (naslov, tekst, opciona slika): autor staze dobija imejl preko worker-a, osim kada komentariše svoju stazu.
 
 | Ruta | Ko | Opis |
@@ -257,9 +259,41 @@ Worker mora da radi (`.\venv\Scripts\python -m worker`). Posle izmene `.env` res
 | `GET /api/me/hikes` | prijavljen | moji prelasci |
 | `PUT`, `DELETE /api/hikes/<id>` | vlasnik | izmena i brisanje (sa slikom) |
 | `PUT /api/hikes/<id>/image` | vlasnik | slika prelaska (multipart polje `image`) |
+| `PUT /api/trails/<id>/rating` | prijavljen, osim autora staze | ocena `{"value": 1-5}`; vraća `{rating, ratingAvg, ratingCount}` |
+| `POST`, `DELETE /api/trails/<id>/favorite` | prijavljen | dodaj / ukloni iz omiljenih; vraća `{favorite, favoriteCount}` |
+| `GET /api/me/favorites` | prijavljen | moje omiljene staze, poslednje dodate prve |
 | `POST`, `DELETE /api/trails/<id>/follow` | prijavljen | prati / prestani da pratiš; vraća `{following}` |
 | `GET`, `POST /api/trails/<id>/comments` | prijavljen | komentari (najnoviji prvi) i nov komentar (`title`, `text`) |
 | `PUT /api/comments/<id>/image` | autor komentara | slika komentara (multipart polje `image`) |
+
+## Obaveštenja uživo
+
+Pratioci staze dobijaju zapis u tabeli `notifications` i Socket.IO događaj: `hike:new` kad neko zabeleži prelazak
+(osim onome ko ga je zabeležio) i `storm:alert` kad se očekuje nevreme. Na klijentu poruka iskače na bilo kojoj
+stranici, a broj nepročitanih stoji pored linka **Obaveštenja**.
+
+| Ruta | Ko | Opis |
+|---|---|---|
+| `GET /api/notifications` | prijavljen | najnovijih 100 obaveštenja i `unreadCount` |
+| `PATCH /api/notifications/<id>/read` | vlasnik | označava kao pročitano; tuđe vraća 404 |
+
+Provera uživo (test podaci, Engine i klijent): prijavite se kao `ana@example.com`, a u privatnom prozoru kao
+`petar@example.com`. Petar na stazi „Pančićev vrh sa Brzeća“ (Ana je prati) zabeleži prelazak, a Ani bez osvežavanja
+iskače poruka.
+
+## PDF izveštaj
+
+Admin u panelu klikne **Napravi izveštaj**. Ruta samo dodaje posao `generate_report` u red, a PDF pravi worker, pa
+stranica ostaje upotrebljiva. Kad je gotov, stiže događaj `report:ready` i dugme **Preuzmi PDF**. Sadržaj: 5 autora sa
+najboljom prosečnom ocenom, masiv sa najviše prelazaka i ukupan broj prelazaka.
+
+| Ruta | Ko | Opis |
+|---|---|---|
+| `POST /api/admin/reports` | admin | 202 i `{report}` sa stanjem `PENDING`; 503 ako red poslova ne radi |
+| `GET /api/admin/reports/<id>` | admin | stanje: `PENDING`, `READY` ili `FAILED` |
+| `GET /api/admin/reports/<id>/file` | admin | PDF; 409 dok nije spreman |
+
+Biblioteka `reportlab` je nova: pokrenite `pip install -r requirements.txt`, a za Docker `docker compose up -d --build`.
 
 ## Zaustavljanje
 
@@ -270,6 +304,8 @@ docker compose down -v      # briše i sve podatke
 
 ## Česti problemi
 
+- **`ModuleNotFoundError: No module named 'reportlab'`**: posle preuzimanja izmena pokrenite `.\venv\Scripts\python -m pip install -r requirements.txt`.
+- **„Izveštaj se priprema…“ ne prestaje**: worker nije pokrenut (`.\venv\Scripts\python -m worker`).
 - **`port is already allocated`**: port je zauzet (npr. lokalno instaliran PostgreSQL).
   U `.env` promenite `POSTGRES_PORT` na `5433` ili `REDIS_PORT` na `6380`.
 - **`error during connect` ili `failed to connect to the docker API`**: Docker Desktop nije pokrenut.
