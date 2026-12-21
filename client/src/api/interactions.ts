@@ -1,6 +1,21 @@
-/** Praćenje staze i komentari. */
+/** Ocene, omiljene staze, praćenje staze i komentari. */
 import { api } from './client'
 import type { Person } from './hikes'
+import type { TrailSummary } from './trails'
+
+/** Najveća ocena; mora da se poklapa sa engine/app/schemas/rating.py. */
+export const MAX_RATING = 5
+
+export interface RatingResult {
+  rating: number
+  ratingAvg: number | null
+  ratingCount: number
+}
+
+export interface FavoriteResult {
+  favorite: boolean
+  favoriteCount: number
+}
 
 export interface Comment {
   id: number
@@ -20,6 +35,26 @@ export interface CommentInput {
 /** Granice moraju da se poklapaju sa engine/app/schemas/comment.py. */
 export const MAX_COMMENT_TITLE = 150
 export const MAX_COMMENT_TEXT = 2000
+
+export async function rateTrail(trailId: number, value: number): Promise<RatingResult> {
+  const response = await api.put<RatingResult>(`/trails/${trailId}/rating`, { value })
+  return response.data
+}
+
+export async function addFavorite(trailId: number): Promise<FavoriteResult> {
+  const response = await api.post<FavoriteResult>(`/trails/${trailId}/favorite`)
+  return response.data
+}
+
+export async function removeFavorite(trailId: number): Promise<FavoriteResult> {
+  const response = await api.delete<FavoriteResult>(`/trails/${trailId}/favorite`)
+  return response.data
+}
+
+export async function listFavorites(): Promise<TrailSummary[]> {
+  const response = await api.get<{ trails: TrailSummary[] }>('/me/favorites')
+  return response.data.trails
+}
 
 export async function followTrail(trailId: number): Promise<boolean> {
   const response = await api.post<{ following: boolean }>(`/trails/${trailId}/follow`)

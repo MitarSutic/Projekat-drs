@@ -1,4 +1,55 @@
-/* Praćenje staze i komentari. Polja forme koriste features/auth/auth.css. */
+/* Ocene, omiljene, praćenje staze i komentari. Polja forme koriste features/auth/auth.css. */
+.trail-interactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.rating,
+.favorite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rating {
+  margin-bottom: 0.5rem;
+}
+
+.star {
+  border: none;
+  background: none;
+  padding: 0 0.1rem;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: #b9c6bd;
+}
+
+.star-on {
+  color: #d08700;
+}
+
+.favorite-button {
+  background: #fff;
+  color: #1f4d36;
+  border: 1px solid #1f4d36;
+  border-radius: 4px;
+}
+
+.favorite-list {
+  padding: 0;
+  list-style: none;
+}
+
+.favorite-list li {
+  margin-bottom: 1.25rem;
+}
+
+.favorite-list .trail-card {
+  margin-bottom: 0.4rem;
+}
+
 .follow {
   display: flex;
   flex-wrap: wrap;

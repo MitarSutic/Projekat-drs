@@ -237,6 +237,20 @@ def search_trails(filters: TrailFilters) -> tuple[list, int]:
     return items, int(total or 0)
 
 
+def favorite_trails(user_id: int) -> list:
+    """[(Trail, TrailStats)] za omiljene staze korisnika, poslednje dodate prve."""
+    added_at = (
+        db.select(Favorite.created_at)
+        .where(Favorite.user_id == user_id, Favorite.trail_id == Trail.id)
+        .correlate(Trail)
+        .scalar_subquery()
+    )
+    return _with_stats(
+        [Trail.id.in_(db.select(Favorite.trail_id).where(Favorite.user_id == user_id))],
+        order=lambda r, f: (added_at.desc(), Trail.id.desc()),
+    )
+
+
 def list_massifs() -> list[str]:
     return list(db.session.scalars(db.select(Trail.massif).distinct().order_by(Trail.massif)))
 

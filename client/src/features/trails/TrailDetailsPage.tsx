@@ -17,7 +17,9 @@ import {
 import { imageUrl } from '../../api/users'
 import { useAuth } from '../../auth/context'
 import TrailHikes from '../hikes/TrailHikes'
+import FavoriteButton from '../interactions/FavoriteButton'
 import FollowButton from '../interactions/FollowButton'
+import RatingStars from '../interactions/RatingStars'
 import TrailComments from '../interactions/TrailComments'
 import WeatherPanel from './WeatherPanel'
 import './trails.css'
@@ -59,6 +61,11 @@ export default function TrailDetailsPage() {
   if (!trail) return <p className="muted">Učitavanje staze…</p>
 
   const isOwner = user?.id === trail.author?.id
+  // odgovor može da stigne i pošto korisnik otvori drugu stazu, pa se proverava id
+  const updateTrail = (changes: Partial<Trail>, me: Partial<Trail['me']>) =>
+    setTrail((current) =>
+      current?.id === trail.id ? { ...current, ...changes, me: { ...current.me, ...me } } : current,
+    )
   const flags = (Object.keys(FLAG_LABELS) as TrailFlag[]).filter((flag) => trail[flag])
 
   return (
@@ -86,7 +93,21 @@ export default function TrailDetailsPage() {
           <p>
             {formatRating(trail.ratingAvg, trail.ratingCount)} · ♥ {trail.favoriteCount} u omiljenim
           </p>
-          <FollowButton trailId={trail.id} initialFollowing={trail.me.following} />
+          {!isOwner && (
+            <RatingStars
+              trailId={trail.id}
+              rating={trail.me.rating}
+              onRated={({ rating, ...stats }) => updateTrail(stats, { rating })}
+            />
+          )}
+          <div className="trail-interactions">
+            <FavoriteButton
+              trailId={trail.id}
+              favorite={trail.me.favorite}
+              onChanged={({ favorite, favoriteCount }) => updateTrail({ favoriteCount }, { favorite })}
+            />
+            <FollowButton trailId={trail.id} initialFollowing={trail.me.following} />
+          </div>
         </div>
         {isOwner && (
           <div className="owner-actions">
@@ -175,8 +196,6 @@ export default function TrailDetailsPage() {
 
       <TrailHikes trailId={trail.id} />
       <TrailComments trailId={trail.id} />
-
-      {/* Ocene i omiljene još nisu urađene; stanje korisnika je već u trail.me (rating, favorite). */}
     </article>
   )
 }
