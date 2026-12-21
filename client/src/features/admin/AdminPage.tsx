@@ -12,6 +12,7 @@ import type { Profile } from '../../api/users'
 import { useAuth } from '../../auth/context'
 import { useSocketEvent } from '../../socket/useSocketEvent'
 import { ROLE_LABELS } from '../../types'
+import ReportPanel from '../reports/ReportPanel'
 import './admin.css'
 
 function formatDate(value: string | null): string {
@@ -149,6 +150,8 @@ export default function AdminPage() {
           <div><strong>{stats.hikes}</strong>prelazaka</div>
         </div>
       )}
+
+      <ReportPanel />
 
       <h2>Zahtevi za ulogu autora</h2>
       {notice && (
