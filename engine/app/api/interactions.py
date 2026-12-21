@@ -1,5 +1,6 @@
 """Ocene, omiljene staze, praćenje i komentari.
 
+Ocena: od 1 do 5, jedna po korisniku (može da se promeni); autor ne ocenjuje svoju stazu.
 Praćenje: pratilac dobija obaveštenja o stazi (npr. upozorenja o nevremenu).
 Komentar: autor staze dobija imejl (šalje ga worker, ruta ne čeka).
 """
@@ -11,11 +12,14 @@ from sqlalchemy.orm import joinedload
 
 from ..errors import ApiError
 from ..extensions import db
-from ..models import Comment, Follow, Image, Trail, User
+from ..models import Comment, Favorite, Follow, Image, Rating, Trail, User
 from ..schemas.comment import CommentSchema, comment_json
+from ..schemas.rating import RatingSchema
 from ..services.auth import current_user, role_required
 from ..services.images import read_image_upload
 from ..services.queue import enqueue
+from ..services.trail_cache import invalidate_lists
+from ..services.trails import favorite_trails, trail_stats, trail_summary_json
 
 bp = Blueprint("interactions", __name__)
 log = logging.getLogger(__name__)
@@ -25,6 +29,46 @@ log = logging.getLogger(__name__)
 
 def load_trail(trail_id: int) -> Trail | None:
     return db.session.get(Trail, trail_id)
+
+
+def save_rating(user_id: int, trail_id: int, value: int) -> None:
+    """Upisuje prvu ocenu ili menja postojeću."""
+    rating = db.session.get(Rating, (user_id, trail_id))
+    if rating is None:
+        db.session.add(Rating(user_id=user_id, trail_id=trail_id, value=value))
+    else:
+        rating.value = value
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # dva istovremena zahteva: ocena je u međuvremenu upisana, pa se samo menja
+        db.session.rollback()
+        db.session.execute(
+            db.update(Rating)
+            .where(Rating.user_id == user_id, Rating.trail_id == trail_id)
+            .values(value=value)
+        )
+        db.session.commit()
+
+
+def find_favorite(user_id: int, trail_id: int) -> Favorite | None:
+    return db.session.get(Favorite, (user_id, trail_id))
+
+
+def add_favorite(user_id: int, trail_id: int) -> None:
+    db.session.add(Favorite(user_id=user_id, trail_id=trail_id))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # dva istovremena zahteva: staza je već među omiljenim, pa je ishod isti
+        db.session.rollback()
+
+
+def remove_favorite(user_id: int, trail_id: int) -> None:
+    db.session.execute(
+        db.delete(Favorite).where(Favorite.user_id == user_id, Favorite.trail_id == trail_id)
+    )
+    db.session.commit()
 
 
 def find_follow(user_id: int, trail_id: int) -> Follow | None:
@@ -114,6 +158,57 @@ def own_comment(comment_id: int) -> Comment:
     if comment.user_id != current_user().id:
         raise ApiError(403, "not_comment_owner", "Samo autor komentara može da ga menja.")
     return comment
+
+
+# ---------- ocene ----------
+
+@bp.put("/trails/<int:trail_id>/rating")
+@role_required()
+def rate_trail(trail_id: int):
+    trail = trail_or_404(trail_id)
+    user = current_user()
+    if trail.author_id == user.id:
+        raise ApiError(403, "own_trail", "Ne možete da ocenite svoju stazu.")
+    value = RatingSchema().load(request.get_json(silent=True) or {})["value"]
+    save_rating(user.id, trail.id, value)
+    invalidate_lists()
+    stats = trail_stats(trail_id)
+    average = stats.rating_avg
+    return jsonify(
+        rating=value,
+        ratingAvg=round(float(average), 2) if average is not None else None,
+        ratingCount=stats.rating_count,
+    )
+
+
+# ---------- omiljene staze ----------
+
+@bp.post("/trails/<int:trail_id>/favorite")
+@role_required()
+def favorite_trail(trail_id: int):
+    trail = trail_or_404(trail_id)
+    user = current_user()
+    if find_favorite(user.id, trail.id) is None:
+        add_favorite(user.id, trail.id)
+        invalidate_lists()
+    return jsonify(favorite=True, favoriteCount=trail_stats(trail_id).favorite_count)
+
+
+@bp.delete("/trails/<int:trail_id>/favorite")
+@role_required()
+def unfavorite_trail(trail_id: int):
+    trail = trail_or_404(trail_id)
+    remove_favorite(current_user().id, trail.id)
+    invalidate_lists()
+    return jsonify(favorite=False, favoriteCount=trail_stats(trail_id).favorite_count)
+
+
+@bp.get("/me/favorites")
+@role_required()
+def my_favorites():
+    """Moje omiljene staze, poslednje dodate prve."""
+    rows = favorite_trails(current_user().id)
+    return jsonify(trails=[trail_summary_json(trail, stats) for trail, stats in rows])
 
 
 # ---------- praćenje ----------

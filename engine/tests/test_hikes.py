@@ -28,6 +28,7 @@ class World:
         self.hikes = {}
         self.deleted = []   # id-jevi obrisanih zapisa
         self.images = []    # (id zapisa, tip slike)
+        self.notified = []  # prelasci o kojima su obavešteni pratioci
         self.ids = itertools.count(1)
 
     def add_trail(self, trail_id=1, length_km=10.0):
@@ -82,6 +83,7 @@ def world(monkeypatch):
     monkeypatch.setattr(hikes_api, "save_changes", lambda: None)
     monkeypatch.setattr(hikes_api, "delete_hike", w.delete_hike)
     monkeypatch.setattr(hikes_api, "replace_hike_image", w.replace_image)
+    monkeypatch.setattr(hikes_api, "notify_followers", w.notified.append)
     return w
 
 
@@ -140,6 +142,19 @@ def test_create_hike(client, world, headers, trail):
     assert body["trail"] == {"id": 1, "name": "Midžor sa Dojkinaca", "massif": "Stara planina"}
     saved = world.hikes[body["id"]]
     assert saved.user_id == 1 and saved.trail_id == 1 and saved.hiked_on == date(2026, 10, 4)
+    assert world.notified == [saved]
+
+
+def test_hike_is_saved_even_if_notifying_fails(client, world, headers, trail, monkeypatch):
+    def broken(hike):
+        raise RuntimeError("baza ne radi")
+
+    monkeypatch.setattr(hikes_api, "notify_followers", broken)
+
+    response = client.post("/api/trails/1/hikes", headers=headers["pera"], json=HIKE_DATA)
+
+    assert response.status_code == 201
+    assert len(world.hikes) == 1
 
 
 @pytest.mark.parametrize("field, value", [
@@ -222,6 +237,7 @@ def test_owner_updates_hike(client, world, people, headers, trail):
     assert response.status_code == 200
     assert hike.duration_minutes == 185 and hike.weather == WeatherCondition.FOG
     assert response.get_json()["hike"]["durationMinutes"] == 185
+    assert world.notified == []  # o izmeni se pratioci ne obaveštavaju
 
 
 def test_other_user_cannot_change_or_delete_hike(client, world, people, headers, trail):

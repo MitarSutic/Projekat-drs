@@ -1,0 +1,89 @@
+/* Obaveštenja: lista, broj nepročitanih u meniju i iskačuće poruke. */
+.notification-list {
+  padding: 0;
+  list-style: none;
+}
+
+.notification {
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.6rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-radius: 8px;
+}
+
+.notification-unread {
+  border-left: 4px solid #1b7a3d;
+}
+
+.notification p {
+  margin: 0.1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-new {
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #1b7a3d;
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.4rem;
+}
+
+.unread-badge {
+  margin-left: 0.35rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: min(22rem, calc(100vw - 2rem));
+}
+
+.toast {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border: 1px solid #d8e0da;
+  border-left: 4px solid #1b7a3d;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+}
+
+.toast-storm {
+  border-left-color: #b3261e;
+}
+
+.toast p {
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.toast button {
+  border: none;
+  background: none;
+  padding: 0 0.3rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
