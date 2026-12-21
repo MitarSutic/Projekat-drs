@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/context'
+import NotificationToasts from '../features/notifications/NotificationToasts'
+import { useNotifications } from '../features/notifications/context'
 import type { Role } from '../types'
 
 // roles: link vide samo korisnici sa tim ulogama (bez roles vide ga svi)
@@ -15,6 +17,7 @@ const LINKS: { to: string; label: string; roles?: Role[] }[] = [
 
 export default function Layout() {
   const { user, signOut } = useAuth()
+  const { unreadCount } = useNotifications()
 
   return (
     <>
@@ -24,6 +27,11 @@ export default function Layout() {
           {LINKS.filter((link) => !link.roles || (user !== null && link.roles.includes(user.role))).map((link) => (
             <NavLink key={link.to} to={link.to} end={link.to === '/'}>
               {link.label}
+              {link.to === '/obavestenja' && unreadCount > 0 && (
+                <span className="unread-badge" title="Nepročitana obaveštenja">
+                  {unreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
           {user ? (
@@ -38,6 +46,7 @@ export default function Layout() {
       <main className="content">
         <Outlet />
       </main>
+      <NotificationToasts />
     </>
   )
 }

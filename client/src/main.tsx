@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import App from './App'
 import { AuthProvider } from './auth/AuthContext'
+import { NotificationsProvider } from './features/notifications/NotificationsProvider'
 import { SocketProvider } from './socket/SocketProvider'
 import './index.css'
 
@@ -11,7 +12,9 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <AuthProvider>
         <SocketProvider>
-          <App />
+          <NotificationsProvider>
+            <App />
+          </NotificationsProvider>
         </SocketProvider>
       </AuthProvider>
     </BrowserRouter>

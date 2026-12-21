@@ -1,8 +1,10 @@
 """Dnevnik prelazaka i rekord staze.
 
 Prelazak beleži svaki prijavljeni korisnik (planinar ili autor), a menja i briše ga samo
-korisnik koji ga je zabeležio.
+korisnik koji ga je zabeležio. O novom prelasku pratioci staze dobijaju obaveštenje uživo.
 """
+import logging
+
 from flask import Blueprint, jsonify, request
 from sqlalchemy.orm import joinedload
 
@@ -12,8 +14,10 @@ from ..models import HikeLog, Image, Trail
 from ..schemas.hike import HikeSchema, hike_json
 from ..services.auth import current_user, role_required
 from ..services.images import read_image_upload
+from ..services.notifications import notify_followers
 
 bp = Blueprint("hikes", __name__)
+log = logging.getLogger(__name__)
 
 # U rekord ulaze samo prelasci sa bar 95% dužine staze, da kraći put ne bi postao "najbrži".
 RECORD_MIN_SHARE = 0.95
@@ -112,6 +116,16 @@ def own_hike(hike_id: int) -> HikeLog:
     return hike
 
 
+def notify_new_hike(hike: HikeLog) -> None:
+    """Prelazak je već sačuvan, pa zahtev uspeva i ako obaveštavanje pratilaca ne uspe."""
+    hike_id = hike.id
+    try:
+        notify_followers(hike)
+    except Exception:
+        db.session.rollback()
+        log.exception("Pratioci nisu obavešteni o prelasku %s", hike_id)
+
+
 # ---------- rute ----------
 
 @bp.get("/trails/<int:trail_id>/hikes")
@@ -136,7 +150,9 @@ def create_hike(trail_id: int):
     user = current_user()
     hike = HikeLog(user_id=user.id, user=user, trail_id=trail.id, trail=trail, **data)
     save_hike(hike)
-    return jsonify(hike=hike_json(hike)), 201
+    body = hike_json(hike)
+    notify_new_hike(hike)
+    return jsonify(hike=body), 201
 
 
 @bp.get("/me/hikes")
